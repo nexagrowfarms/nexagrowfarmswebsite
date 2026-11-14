@@ -37,7 +37,32 @@ export async function GET(req: NextRequest) {
       }
 
       if (products && products.length > 0) {
-        return NextResponse.json(products, { status: 200 });
+        // Deduplicate products by name so duplicate DB seeds or records are never repeated
+        const seenNames = new Set<string>();
+        const uniqueProducts = [];
+        const duplicateIdsToDelete: string[] = [];
+
+        for (const p of products) {
+          const norm = (p.name || "").trim().toLowerCase();
+          if (!seenNames.has(norm)) {
+            seenNames.add(norm);
+            uniqueProducts.push(p);
+          } else if (p._id) {
+            duplicateIdsToDelete.push(p._id);
+          }
+        }
+
+        // Self-healing database cleanup: automatically purge duplicate documents from MongoDB collection
+        if (duplicateIdsToDelete.length > 0) {
+          try {
+            await Product.deleteMany({ _id: { $in: duplicateIdsToDelete } });
+            console.log(`[DB Auto-Clean] Purged ${duplicateIdsToDelete.length} duplicate product records from database.`);
+          } catch (cleanErr) {
+            console.error("[DB Auto-Clean] Error purging duplicate products from database:", cleanErr);
+          }
+        }
+
+        return NextResponse.json(uniqueProducts, { status: 200 });
       }
     }
 
@@ -132,6 +157,14 @@ export async function POST(req: NextRequest) {
     if (gstPercentage !== undefined && typeof gstPercentage === 'number' && gstPercentage >= 0 && gstPercentage <= 100) {
       productData.gstPercentage = gstPercentage;
     }
+    // Ensure product name is not duplicate
+    const existingProduct = await Product.findOne({
+      name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
+    });
+    if (existingProduct) {
+      return NextResponse.json({ message: "A product with this name already exists in the database" }, { status: 409 });
+    }
+
     const product = await Product.create(productData);
 
     return NextResponse.json(product, { status: 201 });

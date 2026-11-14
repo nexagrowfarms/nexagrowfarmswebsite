@@ -100,11 +100,11 @@ export default function ChatBot() {
     <>
       {/* Floating area: typing bubble + avatar (single icon) */}
       {!isOpen && (
-        <div className="fixed bottom-6 right-6 z-40 flex items-end gap-0">
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-end gap-0">
           {/* Greeting bubble: shows typing dots then greeting text */}
           {showFloatingBubble && (
             <div
-              className="relative mr-3 rounded-2xl px-4 py-3 shadow-xl text-white max-w-[260px]"
+              className="relative mr-2 sm:mr-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-xl text-white max-w-[190px] sm:max-w-[260px] text-xs sm:text-sm"
               style={{ background: '#1a1a1a' }}
               role="button"
               tabIndex={0}
@@ -115,28 +115,28 @@ export default function ChatBot() {
             >
               <button
                 onClick={dismissBubbleOnly}
-                className="absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
+                className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
                 aria-label="Close"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </button>
-              <div className="pr-6 pt-1 min-h-[24px]">
+              <div className="pr-5 pt-0.5 sm:pr-6 sm:pt-1 min-h-[20px] sm:min-h-[24px]">
                 {bubbleTyping ? <TypingDots /> : GREETING_TEXT}
               </div>
               <div
-                className="absolute -right-2 bottom-5 w-4 h-4 rotate-45"
+                className="absolute -right-2 bottom-3 sm:bottom-5 w-3.5 h-3.5 sm:w-4 sm:h-4 rotate-45"
                 style={{ background: '#1a1a1a' }}
                 aria-hidden
               />
             </div>
           )}
 
-          <div className="flex flex-col items-end gap-3">
+          <div className="flex flex-col items-end gap-2 sm:gap-3">
             <a
               href="https://wa.me/917310400944"
               target="_blank"
               rel="noopener noreferrer"
-              className="relative shrink-0 w-[84px] h-[84px] rounded-full overflow-hidden shadow-xl ring-2 ring-black/10 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-2"
+              className="relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 md:w-[76px] md:h-[76px] rounded-full overflow-hidden shadow-xl ring-2 ring-black/10 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-2"
               aria-label="Chat on WhatsApp"
             >
               <Image
@@ -144,14 +144,14 @@ export default function ChatBot() {
                 alt="WhatsApp"
                 fill
                 className="object-cover"
-                sizes="84px"
+                sizes="(max-width: 768px) 56px, 76px"
               />
             </a>
 
             {/* Avatar (single) */}
             <button
               onClick={openChat}
-              className="relative shrink-0 w-[84px] h-[84px] rounded-full overflow-hidden border-2 border-white shadow-xl ring-2 ring-black/10 focus:outline-none focus:ring-2 focus:ring-offset-2 hover:ring-2 hover:ring-(--leaf-500) transition-all"
+              className="relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 md:w-[84px] md:h-[84px] rounded-full overflow-hidden border-2 border-white shadow-xl ring-2 ring-black/10 focus:outline-none focus:ring-2 focus:ring-offset-2 hover:ring-2 hover:ring-(--leaf-500) transition-all"
               style={{ borderColor: 'var(--leaf-200)' }}
               aria-label="Open chat"
             >
@@ -160,11 +160,11 @@ export default function ChatBot() {
                 alt="Chat"
                 fill
                 className="object-cover"
-                sizes="84px"
+                sizes="(max-width: 768px) 64px, 84px"
                 unoptimized
               />
               <span
-                className="absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 border-white bg-green-500"
+                className="absolute bottom-0.5 right-0.5 md:bottom-1 md:right-1 w-3 h-3 md:w-4 md:h-4 rounded-full border-2 border-white bg-green-500"
                 title="Online"
               />
             </button>

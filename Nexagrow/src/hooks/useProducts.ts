@@ -48,6 +48,15 @@ const fetchProducts = async (): Promise<Product[]> => {
   }
 
   const data = await response.json();
+  if (Array.isArray(data)) {
+    const seen = new Set<string>();
+    return data.filter((p: Product) => {
+      const key = (p.name || p._id || '').trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   return data;
 };
 

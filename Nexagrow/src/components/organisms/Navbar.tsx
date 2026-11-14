@@ -433,20 +433,20 @@ export default function Navbar() {
         {/* Moving announcement bar */}
         <AnnouncementBar />
         
-        <div className="relative flex items-center justify-between px-2 sm:px-6 lg:px-8 py-0 mx-auto w-full h-24 min-h-24 overflow-visible" style={{ maxWidth: 'var(--content-max)' }}>
+        <div className="relative flex items-center justify-between px-2 sm:px-6 lg:px-8 py-0 mx-auto w-full h-16 sm:h-20 md:h-24 min-h-16 sm:min-h-20 md:min-h-24 overflow-visible" style={{ maxWidth: 'var(--content-max)' }}>
           
           {/* Mobile Hamburger Menu - Left Side */}
           <div className="flex items-center space-x-2 sm:space-x-4 z-10 h-full min-w-0">
             <button
               onClick={() => setIsMobileMenuOpen(true)}
-              className="p-2 rounded-lg hover:bg-white/20 transition-colors md:hidden text-white"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-white/20 transition-colors md:hidden text-white"
               aria-label="Open navigation menu"
             >
               <FiMenu className="h-6 w-6 drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
             </button>
             
             {/* Logo Left */}
-            <Link href="/" className="cursor-pointer hover:scale-105 transition-transform duration-300 flex items-center shrink-0 self-center h-[68px] sm:h-[80px] w-auto min-w-[88px] max-w-[160px] sm:max-w-[180px]">
+            <Link href="/" className="cursor-pointer hover:scale-105 transition-transform duration-300 flex items-center shrink-0 self-center h-[46px] sm:h-[64px] md:h-[80px] w-auto min-w-[70px] max-w-[130px] sm:max-w-[180px]">
               <Image
                 src={BRAND.navbarLogo}
                 alt={BRAND.shortName}

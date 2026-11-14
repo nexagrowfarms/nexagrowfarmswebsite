@@ -39,7 +39,14 @@ export default function MoringaCollection() {
     const fetchMoringaProducts = async () => {
       try {
         const productsRes = await axios.get("/api/product");
-        const moringaProducts = productsRes.data || [];
+        const rawProducts: IProduct[] = productsRes.data || [];
+        const seen = new Set<string>();
+        const moringaProducts = rawProducts.filter((p) => {
+          const key = (p.name || p._id || '').trim().toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
 
         setItems(moringaProducts);
 
