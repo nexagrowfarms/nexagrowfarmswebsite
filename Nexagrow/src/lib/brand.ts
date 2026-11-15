@@ -19,7 +19,7 @@ export const BRAND = {
   name: 'Nexa Grow Farms',
 
   /** Short brand name used in tight UI spaces (navbar, payment modals, chatbot) */
-  shortName: 'Nexa Grow Farms',
+  shortName: 'Nexa Grow',
 
   /** Official registered legal name — do not abbreviate */
   legalName: 'NEXA GROW FARMER PRODUCER COMPANY LIMITED',
@@ -43,6 +43,7 @@ export const BRAND = {
   /** SEO keywords */
   keywords: [
     'Nexa Grow Farms',
+    'Nexa Grow',
     'NexaGrow',
     'Moringa',
     'Organic Moringa',
@@ -74,16 +75,16 @@ export const BRAND = {
 
   // ── Assets ─────────────────────────────────────────────────
   /** Default logo (dark backgrounds or main usage) */
-  logo: '/nexagrow-logo.png',
+  logo: '/nexa-grow-logo.png',
 
   /** Light version of the logo (dark sections / footers) */
-  logoLight: '/nexagrow-logo-light.png',
+  logoLight: '/nexa-grow-logo-light.png',
 
   /** Compact navbar logo */
-  navbarLogo: '/nexagrow-navbar-logo.png',
+  navbarLogo: '/nexa-grow-navbar-logo.png',
 
   /** Favicon path */
-  favicon: '/nexagrow-favicon.png',
+  favicon: '/nexa-grow-favicon.png',
 
   // ── Storage Keys ───────────────────────────────────────────
   /** localStorage / sessionStorage key namespacing */
@@ -94,7 +95,7 @@ export const BRAND = {
 
   // ── Payments ───────────────────────────────────────────────
   /** Business name displayed in payment modals (Razorpay / UPI) */
-  paymentName: 'NexaGrow',
+  paymentName: 'NEXA GROW FARMER PRODUCER COMPANY LIMITED',
 
   /** Brand accent colour used in payment UI (Razorpay theme) */
   accentColor: '#26473C',
@@ -104,7 +105,7 @@ export const BRAND = {
 /** Full brand name: "Nexa Grow Farms" */
 export const BRAND_NAME = BRAND.name;
 
-/** Short brand name: "NexaGrow" */
+/** Short brand name: "Nexa Grow" */
 export const BRAND_SHORT = BRAND.shortName;
 
 /** Legal name: "NEXA GROW FARMER PRODUCER COMPANY LIMITED" */

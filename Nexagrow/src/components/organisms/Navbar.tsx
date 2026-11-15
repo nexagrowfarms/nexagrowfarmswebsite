@@ -71,6 +71,7 @@ const LoginModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void 
             <button
               onClick={onClose}
               className="text-gray-400 hover:text-orange-500 transition-colors p-1 rounded-lg hover:bg-orange-50"
+              aria-label="Close sign in dialog"
             >
               <FiX className="h-5 w-5" />
             </button>
@@ -174,6 +175,7 @@ const MobileMenuSlider = ({ isOpen, onClose, session }: { isOpen: boolean; onClo
           <button
             onClick={onClose}
             className="p-2 rounded-lg hover:bg-green-100/50 transition-colors"
+            aria-label="Close menu"
           >
             <FiX className="h-5 w-5 text-green-800" />
           </button>
@@ -498,20 +500,23 @@ export default function Navbar() {
             {/* Icons Section - compact on mobile to avoid overlap */}
             <div className="flex items-center shrink-0">
               {/* Search Icon */}
-              <div 
+              <button 
+                type="button"
                 className="flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:space-x-2 p-2 sm:p-3 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
                 onClick={() => setShowSearchModal(true)}
+                aria-label="Search products"
               >
                 <FiSearch className="text-lg sm:text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
                 <span className="hidden sm:block text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
                   Search
                 </span>
-              </div>
+              </button>
 
               {/* Wishlist Icon */}
               <Link
                 href="/wishlist"
                 className="flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:space-x-2 p-2 sm:p-3 hover:bg-white/20 transition-all duration-300 rounded-xl"
+                aria-label={`Wishlist (${wishlistCount} items)`}
               >
                 <div className="relative">
                   <FiHeart className="text-lg sm:text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
@@ -525,9 +530,11 @@ export default function Navbar() {
               </Link>
               
               {/* Cart Icon - with login protection */}
-              <div 
+              <button 
+                type="button"
                 className="flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:space-x-2 relative cursor-pointer p-2 sm:p-3 hover:bg-white/20 transition-all duration-300 rounded-xl" 
                 onClick={toggleCart}
+                aria-label={`Shopping Cart (${totalCartItems} items)`}
               >
                 <div className="relative">
                   <FiShoppingBag className="text-lg sm:text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
@@ -545,7 +552,7 @@ export default function Navbar() {
                 <span className="hidden sm:block text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
                   Cart
                 </span>
-              </div>
+              </button>
 
               {/* User / Account: link on mobile/tablet (avoids full-screen dropdown), dropdown on large screens only */}
               <div ref={dropdownRef} className="relative flex items-center">
@@ -727,6 +734,7 @@ export default function Navbar() {
                     <button
                       onClick={() => setSearchQuery("")}
                       className="absolute inset-y-0 right-0 pr-4 flex items-center"
+                      aria-label="Clear search query"
                     >
                       <FiX className="h-5 w-5" style={{ color: 'var(--leaf-500)' }} />
                     </button>
@@ -739,6 +747,7 @@ export default function Navbar() {
                 onClick={closeSearchModal}
                 className="absolute top-4 right-4 p-2 rounded-xl transition-colors"
                 style={{ color: 'var(--leaf-800)' }}
+                aria-label="Close search"
               >
                 <FiX className="h-6 w-6" />
               </button>

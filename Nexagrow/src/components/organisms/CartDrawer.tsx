@@ -261,6 +261,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
             <button 
               onClick={onClose} 
               className="p-1.5 hover:bg-gray-100 rounded-full transition-colors"
+              aria-label="Close cart"
             >
               <X className="h-5 w-5 text-gray-500" />
             </button>

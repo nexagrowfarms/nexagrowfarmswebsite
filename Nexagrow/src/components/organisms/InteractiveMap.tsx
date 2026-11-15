@@ -74,6 +74,7 @@ export default function InteractiveMap() {
               }}
               className="bg-white shadow-md rounded-lg p-2 hover:bg-gray-50 transition-colors"
               title={mapType === 'roadmap' ? 'Satellite view' : 'Street view'}
+              aria-label={mapType === 'roadmap' ? 'Switch to satellite view' : 'Switch to street view'}
             >
               {mapType === 'roadmap' ? (
                 <Satellite className="w-5 h-5 text-gray-700" />
@@ -89,6 +90,7 @@ export default function InteractiveMap() {
               }}
               className="bg-white shadow-md rounded-lg p-2 hover:bg-gray-50 transition-colors"
               title="Open in Google Maps"
+              aria-label="Open in Google Maps"
             >
               <Maximize2 className="w-5 h-5 text-gray-700" />
             </button>
