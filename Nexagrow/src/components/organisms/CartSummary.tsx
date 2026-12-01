@@ -111,8 +111,9 @@ export default function CartSummary({ cartItems, totals, onProceedToPay }: CartS
       {/* Proceed Button */}
       <div className="bg-white rounded-lg shadow-md p-6">
         <button
+          type="button"
           onClick={onProceedToPay}
-          className="w-full bg-green-600 text-white py-4 px-6 rounded-lg text-lg font-semibold hover:bg-green-700 transition-colors"
+          className="w-full bg-green-600 text-white py-4 px-6 rounded-lg text-lg font-semibold hover:bg-green-700 transition-colors cursor-pointer"
         >
           Proceed to Pay ₹{totals.totalAmount.toFixed(2)}
         </button>

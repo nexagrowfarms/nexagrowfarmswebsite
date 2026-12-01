@@ -14,7 +14,7 @@ import { useWishlist } from '@/app/context/WishlistContext';
 import Link from "next/link"; 
 import Image from "next/image";
 import CartDrawer from "./CartDrawer";
-import CheckoutPage from "./CheckoutPage";
+import CheckoutDrawer from "./CheckoutDrawer";
 import AnnouncementBar from "@/components/AnnouncementBar";
 import axios from "axios";
 import { Session } from 'next-auth';
@@ -664,30 +664,12 @@ export default function Navbar() {
               />
             )}
 
-            {/* Checkout slide-in drawer - same-page experience */}
-            {session && isCheckoutDrawerOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-[45] bg-black/20 backdrop-blur-sm"
-                  onClick={() => setIsCheckoutDrawerOpen(false)}
-                  aria-hidden
-                />
-                <div className="fixed top-0 right-0 h-full w-full max-w-lg bg-white z-50 shadow-2xl overflow-y-auto flex flex-col animate-in slide-in-from-right duration-300">
-                  <div className="flex-shrink-0 flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--leaf-200)' }}>
-                    <h2 className="text-lg font-semibold" style={{ color: 'var(--leaf-800)' }}>Checkout</h2>
-                    <button
-                      onClick={() => setIsCheckoutDrawerOpen(false)}
-                      className="p-2 rounded-full hover:bg-gray-100"
-                      aria-label="Close"
-                    >
-                      <FiX className="h-5 w-5 text-gray-600" />
-                    </button>
-                  </div>
-                  <div className="flex-1 overflow-y-auto">
-                    <CheckoutPage embedded onCloseDrawer={() => setIsCheckoutDrawerOpen(false)} />
-                  </div>
-                </div>
-              </>
+            {/* Checkout slide-in drawer - resizable & expandable, with full-page option */}
+            {session && (
+              <CheckoutDrawer
+                isOpen={isCheckoutDrawerOpen}
+                onClose={() => setIsCheckoutDrawerOpen(false)}
+              />
             )}
           </div>
         </div>

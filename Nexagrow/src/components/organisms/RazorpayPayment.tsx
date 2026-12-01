@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Script from 'next/script';
 import { ArrowLeft, CreditCard, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { CartItem } from '@/hooks/useCart';
@@ -16,9 +16,13 @@ declare global {
       name: string;
       order_id: string;
       handler: (response: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => void;
-      prefill?: { email?: string };
+      prefill?: { name?: string; email?: string; contact?: string };
       theme?: { color: string };
-    }) => { open: () => void };
+      modal?: { ondismiss?: () => void };
+    }) => {
+      open: () => void;
+      on: (event: string, callback: (response: { error?: { description?: string; reason?: string } }) => void) => void;
+    };
   }
 }
 
@@ -59,9 +63,13 @@ export default function RazorpayPayment({
   const [error, setError] = useState<string | null>(null);
   const [scriptLoaded, setScriptLoaded] = useState(false);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.Razorpay) {
+      setScriptLoaded(true);
+    }
+  }, []);
+
   const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  // TODO: remove after verifying production env
-  console.log('KEY:', process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID);
 
   const orderData = useCallback(() => ({
     userEmail,
@@ -105,8 +113,18 @@ export default function RazorpayPayment({
         currency: 'INR',
         name: BRAND.paymentName,
         order_id: orderId,
-        prefill: { email: userEmail },
+        prefill: {
+          name: shippingAddress.fullName,
+          email: userEmail,
+          contact: shippingAddress.phone,
+        },
         theme: { color: BRAND.accentColor },
+        modal: {
+          ondismiss: () => {
+            setStatus('idle');
+            setError('Payment was cancelled. You can try again when ready.');
+          },
+        },
         handler: async (response: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
           setStatus('processing');
 
@@ -135,14 +153,19 @@ export default function RazorpayPayment({
         },
       };
 
-      const rzp = new (window.Razorpay as new (opts: Record<string, unknown>) => { open: () => void })(options);
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (response) => {
+        const reason = response?.error?.description || response?.error?.reason || 'Payment failed. Please try again.';
+        setError(reason);
+        setStatus('error');
+      });
       rzp.open();
       setStatus('idle');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to initiate payment');
       setStatus('error');
     }
-  }, [razorpayKey, totals.totalAmount, userEmail, orderData, onPaymentSuccess]);
+  }, [razorpayKey, totals.totalAmount, userEmail, shippingAddress, orderData, onPaymentSuccess]);
 
   return (
     <>
@@ -161,7 +184,7 @@ export default function RazorpayPayment({
           <h2 className="text-2xl font-semibold text-gray-800">Pay with Razorpay</h2>
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-8">
+        <div className="grid @3xl:grid-cols-2 gap-8">
           {/* Left: Payment */}
           <div className="bg-white rounded-lg shadow-md p-6">
             {status === 'success' && (

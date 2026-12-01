@@ -36,9 +36,11 @@ interface CheckoutPageProps {
   embedded?: boolean;
   /** Called when drawer should close (e.g. after success or user cancel) */
   onCloseDrawer?: () => void;
+  /** Called whenever the checkout step changes */
+  onStepChange?: (step: 'cart' | 'form' | 'upi') => void;
 }
 
-export default function CheckoutPage({ embedded, onCloseDrawer }: CheckoutPageProps = {}) {
+export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: CheckoutPageProps = {}) {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [step, setStep] = useState<'cart' | 'form' | 'upi'>('cart');
@@ -55,6 +57,11 @@ export default function CheckoutPage({ embedded, onCloseDrawer }: CheckoutPagePr
   useEffect(() => {
     console.log('🔍 Checkout Page State:', { step, cartItemsCount: cartItems?.length, totals });
   }, [step, cartItems, totals]);
+
+  // Notify parent only when step changes (e.g. to resize drawer)
+  useEffect(() => {
+    onStepChange?.(step);
+  }, [step, onStepChange]);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -147,7 +154,7 @@ export default function CheckoutPage({ embedded, onCloseDrawer }: CheckoutPagePr
 
   return (
     <div className={embedded ? 'min-h-0 bg-gray-50' : 'min-h-screen bg-gray-50'}>
-      <div className="container mx-auto px-4 py-6">
+      <div className="@container container mx-auto px-4 py-6">
         {!embedded && <h1 className="text-3xl font-bold text-gray-800 mb-8">Checkout</h1>}
         
         {step === 'cart' && (

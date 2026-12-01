@@ -320,7 +320,7 @@ export default function CheckoutForm({
         <h2 className="text-2xl font-semibold text-gray-800">Shipping Details</h2>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-8">
+      <div className="grid @3xl:grid-cols-2 gap-8">
         {/* Left Column - Form */}
         <div className="bg-white rounded-lg shadow-md p-6">
           <h3 className="text-xl font-semibold text-gray-800 mb-6">Delivery Information</h3>
@@ -534,6 +534,7 @@ export default function CheckoutForm({
             {/* GST Breakup Details (Amount INR) */}
             <div className="mb-4">
               <p className="text-xs font-semibold text-gray-600 mb-2">&lt;&#8212;&#8212; GST Breakup Details &#8212;&#8212;&gt; (Amount INR)</p>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
                 <thead>
                   <tr className="bg-gray-50 text-left">
@@ -570,6 +571,7 @@ export default function CheckoutForm({
                   </tr>
                 </tbody>
               </table>
+              </div>
             </div>
 
             {/* Shipping & Total */}

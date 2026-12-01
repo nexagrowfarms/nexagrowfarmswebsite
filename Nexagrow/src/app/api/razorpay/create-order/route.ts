@@ -16,8 +16,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
     }
 
-    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const keyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID)?.trim();
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
     if (!keyId || !keySecret) {
       return NextResponse.json({ error: 'Razorpay credentials not configured' }, { status: 500 });
     }
@@ -38,11 +38,21 @@ export async function POST(request: NextRequest) {
       amount: amountInPaise,
       currency: order.currency,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Razorpay create order error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to create order' },
-      { status: 500 }
-    );
+    const statusCode =
+      typeof error === 'object' &&
+      error !== null &&
+      'statusCode' in error &&
+      (error as { statusCode?: number }).statusCode === 401
+        ? 401
+        : 500;
+    const message =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'object' && error !== null && 'error' in error
+          ? String((error as { error?: { description?: string } }).error?.description || 'Failed to create order')
+          : 'Failed to create order';
+    return NextResponse.json({ error: message }, { status: statusCode });
   }
 }
