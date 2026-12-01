@@ -12,7 +12,7 @@ import {
   ShoppingBag,
   Edit3
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { formatPricingDisplayLabel } from '@/lib/pricingDisplay';
 import type { PricingUnit } from '@/lib/pricingUnits';
@@ -46,6 +46,59 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
   const [currentSlide, setCurrentSlide] = useState(0);
   const [editingSize, setEditingSize] = useState<{[key: string]: boolean}>({});
   const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [drawerWidth, setDrawerWidth] = useState(448);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const dragStartRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  useEffect(() => {
+    const checkDesktop = () => setIsDesktop(window.innerWidth >= 768);
+    checkDesktop();
+    window.addEventListener('resize', checkDesktop);
+    return () => window.removeEventListener('resize', checkDesktop);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsDragging(false);
+    }
+  }, [isOpen]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragStartRef.current = {
+      startX: e.clientX,
+      startWidth: drawerWidth,
+    };
+    setIsDragging(true);
+  };
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!dragStartRef.current) return;
+      const deltaX = dragStartRef.current.startX - e.clientX;
+      const maxWidth = Math.floor(window.innerWidth * 0.92);
+      const nextWidth = Math.max(360, Math.min(maxWidth, dragStartRef.current.startWidth + deltaX));
+      setDrawerWidth(nextWidth);
+    };
+
+    const handlePointerUp = () => {
+      setIsDragging(false);
+      dragStartRef.current = null;
+    };
+
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+
+    return () => {
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [isDragging]);
 
   // Fetch products for suggestions
   useEffect(() => {
@@ -238,17 +291,37 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
       {/* Blurred Backdrop */}
       {isOpen && (
         <div 
-          className="fixed inset-0 z-40 backdrop-blur-sm bg-black/20 transition-all duration-300"
+          className="fixed inset-0 z-[90] backdrop-blur-sm bg-black/20 transition-all duration-300"
           onClick={handleBackdropClick}
         />
       )}
       
       {/* Cart Drawer */}
       <div
-        className={`fixed top-0 right-0 h-screen w-full max-w-md bg-white z-50 transform transition-all duration-300 ease-in-out shadow-2xl flex flex-col ${
+        className={`fixed top-0 right-0 h-screen w-full bg-white z-[95] transform ease-in-out shadow-2xl flex flex-col ${
+          isDragging ? '' : 'transition-all duration-300'
+        } ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
+        style={isDesktop ? { width: `${drawerWidth}px`, maxWidth: '92vw' } : undefined}
       >
+        {/* Left-edge drag-to-resize slider (desktop/tablet) */}
+        <div
+          onPointerDown={handlePointerDown}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize cart drawer"
+          title="Drag to resize cart pane"
+          className="hidden md:flex absolute top-0 left-0 h-full w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center group z-20"
+        >
+          <div
+            className={`w-1.5 h-16 rounded-full transition-colors shadow-sm ${
+              isDragging
+                ? 'bg-[var(--leaf-600)]'
+                : 'bg-gray-300 group-hover:bg-[var(--leaf-500)]'
+            }`}
+          />
+        </div>
         {/* Header */}
         <div className="flex-shrink-0 p-4 border-b border-gray-100 bg-white">
           <div className="flex justify-between items-center mb-3">

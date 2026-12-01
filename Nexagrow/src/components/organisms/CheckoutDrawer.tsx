@@ -14,8 +14,13 @@ const DEFAULT_WIDTH = 512;
 const MIN_WIDTH = 400;
 
 export default function CheckoutDrawer({ isOpen, onClose }: CheckoutDrawerProps) {
+  const getExpandedWidth = useCallback(() => {
+    if (typeof window === 'undefined') return 1024;
+    return Math.min(1080, Math.floor(window.innerWidth * 0.92));
+  }, []);
+
   const [drawerWidth, setDrawerWidth] = useState<number>(DEFAULT_WIDTH);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
   const [hasManualResize, setHasManualResize] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -28,31 +33,26 @@ export default function CheckoutDrawer({ isOpen, onClose }: CheckoutDrawerProps)
     return () => window.removeEventListener('resize', checkDesktop);
   }, []);
 
-  // Reset state when drawer closes
+  // Open directly at expanded width for Shipping Details + Order Summary, reset on close
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      if (!hasManualResize) {
+        setDrawerWidth(getExpandedWidth());
+        setIsExpanded(true);
+      }
+    } else {
       setDrawerWidth(DEFAULT_WIDTH);
       setIsExpanded(false);
       setHasManualResize(false);
       setIsDragging(false);
     }
-  }, [isOpen]);
-
-  const getExpandedWidth = useCallback(() => {
-    if (typeof window === 'undefined') return 1024;
-    return Math.min(1080, Math.floor(window.innerWidth * 0.92));
-  }, []);
+  }, [isOpen, hasManualResize, getExpandedWidth]);
 
   const handleStepChange = useCallback(
-    (step: 'cart' | 'form' | 'upi') => {
+    (_step: 'form' | 'upi') => {
       if (hasManualResize) return;
-      if (step === 'form' || step === 'upi') {
-        setDrawerWidth(getExpandedWidth());
-        setIsExpanded(true);
-      } else {
-        setDrawerWidth(DEFAULT_WIDTH);
-        setIsExpanded(false);
-      }
+      setDrawerWidth(getExpandedWidth());
+      setIsExpanded(true);
     },
     [hasManualResize, getExpandedWidth]
   );
@@ -116,9 +116,8 @@ export default function CheckoutDrawer({ isOpen, onClose }: CheckoutDrawerProps)
         aria-hidden
       />
       <div
-        className={`fixed top-0 right-0 h-full w-full bg-white z-[95] shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 ${
-          isDragging ? '' : 'transition-[width] duration-200 ease-out'
-        }`}
+        className={`fixed top-0 right-0 h-full w-full bg-white z-[95] shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 ${isDragging ? '' : 'transition-[width] duration-200 ease-out'
+          }`}
         style={isDesktop ? { width: `${drawerWidth}px`, maxWidth: '96vw' } : undefined}
       >
         {/* Left-edge drag-to-resize slider (desktop/tablet) */}
@@ -131,11 +130,10 @@ export default function CheckoutDrawer({ isOpen, onClose }: CheckoutDrawerProps)
           className="hidden md:flex absolute top-0 left-0 h-full w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center group z-20"
         >
           <div
-            className={`w-1.5 h-16 rounded-full transition-colors shadow-sm ${
-              isDragging
+            className={`w-1.5 h-16 rounded-full transition-colors shadow-sm ${isDragging
                 ? 'bg-[var(--leaf-600)]'
                 : 'bg-gray-300 group-hover:bg-[var(--leaf-500)]'
-            }`}
+              }`}
           />
         </div>
 

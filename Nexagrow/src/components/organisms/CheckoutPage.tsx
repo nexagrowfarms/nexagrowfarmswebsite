@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/hooks/useCart';
-import CartSummary from '@/components/CartSummary';
 import CheckoutForm from '@/components/CheckOutForm';
 import RazorpayPayment from '@/components/organisms/RazorpayPayment';
 
@@ -37,19 +36,20 @@ interface CheckoutPageProps {
   /** Called when drawer should close (e.g. after success or user cancel) */
   onCloseDrawer?: () => void;
   /** Called whenever the checkout step changes */
-  onStepChange?: (step: 'cart' | 'form' | 'upi') => void;
+  onStepChange?: (step: 'form' | 'upi') => void;
 }
 
 export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: CheckoutPageProps = {}) {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [step, setStep] = useState<'cart' | 'form' | 'upi'>('cart');
+  const [step, setStep] = useState<'form' | 'upi'>('form');
   
   const [razorpayPaymentData, setRazorpayPaymentData] = useState<UPIPaymentData | null>(null);
   
   const {
     cartItems,
     totals,
+    isLoading,
     error,
   } = useCart();
 
@@ -70,18 +70,12 @@ export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: 
     }
   }, [status, router]);
 
-  const handleProceedToPay = () => {
-    if (cartItems.length === 0) {
-      console.warn('⚠️ Cannot proceed: Cart is empty');
-      return;
-    }
-    console.log('📝 Proceeding to form step');
-    setStep('form');
-  };
-
   const handleBackToCart = () => {
-    console.log('⬅️ Going back to cart');
-    setStep('cart');
+    if (embedded) {
+      onCloseDrawer?.();
+    } else {
+      router.push('/cart');
+    }
   };
 
   // Handle payment method selection from CheckoutForm
@@ -113,7 +107,7 @@ export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: 
     router.push('/my-orders');
   };
 
-  if (status === 'loading') {
+  if (status === 'loading' || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -152,18 +146,32 @@ export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: 
     }
   }
 
+  if (cartItems.length === 0) {
+    return (
+      <div className={embedded ? 'p-8 text-center' : 'min-h-screen flex items-center justify-center bg-gray-50 p-4'}>
+        <div className="bg-white rounded-lg shadow-md p-8 text-center max-w-md mx-auto">
+          <h2 className="text-2xl font-semibold text-gray-700 mb-3">Your cart is empty</h2>
+          <p className="text-gray-500 mb-6">Add some items to your cart to proceed with checkout.</p>
+          <button
+            type="button"
+            onClick={() => {
+              onCloseDrawer?.();
+              router.push('/collections/moringa');
+            }}
+            className="text-white px-6 py-3 rounded-lg font-medium transition-colors"
+            style={{ backgroundColor: 'var(--leaf-600)' }}
+          >
+            Continue Shopping
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={embedded ? 'min-h-0 bg-gray-50' : 'min-h-screen bg-gray-50'}>
       <div className="@container container mx-auto px-4 py-6">
         {!embedded && <h1 className="text-3xl font-bold text-gray-800 mb-8">Checkout</h1>}
-        
-        {step === 'cart' && (
-          <CartSummary
-            cartItems={cartItems}
-            totals={totals}
-            onProceedToPay={handleProceedToPay}
-          />
-        )}
         
         {step === 'form' && (
           <CheckoutForm
