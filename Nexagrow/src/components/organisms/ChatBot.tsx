@@ -98,40 +98,10 @@ export default function ChatBot() {
 
   return (
     <>
-      {/* Floating area: typing bubble + avatar (single icon) */}
+      {/* Floating area: avatar + WhatsApp (left) + typing bubble */}
       {!isOpen && (
-        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-end gap-0">
-          {/* Greeting bubble: shows typing dots then greeting text */}
-          {showFloatingBubble && (
-            <div
-              className="relative mr-2 sm:mr-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-xl text-white max-w-[190px] sm:max-w-[260px] text-xs sm:text-sm"
-              style={{ background: '#1a1a1a' }}
-              role="button"
-              tabIndex={0}
-              onClick={openChat}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') openChat();
-              }}
-            >
-              <button
-                onClick={dismissBubbleOnly}
-                className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
-                aria-label="Close"
-              >
-                <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-              </button>
-              <div className="pr-5 pt-0.5 sm:pr-6 sm:pt-1 min-h-[20px] sm:min-h-[24px]">
-                {bubbleTyping ? <TypingDots /> : GREETING_TEXT}
-              </div>
-              <div
-                className="absolute -right-2 bottom-3 sm:bottom-5 w-3.5 h-3.5 sm:w-4 sm:h-4 rotate-45"
-                style={{ background: '#1a1a1a' }}
-                aria-hidden
-              />
-            </div>
-          )}
-
-          <div className="flex flex-col items-end gap-2 sm:gap-3">
+        <div className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-end gap-0">
+          <div className="flex flex-col items-start gap-2 sm:gap-3">
             <a
               href="https://wa.me/917310400944"
               target="_blank"
@@ -169,12 +139,42 @@ export default function ChatBot() {
               />
             </button>
           </div>
+
+          {/* Greeting bubble: shows typing dots then greeting text */}
+          {showFloatingBubble && (
+            <div
+              className="relative ml-2 sm:ml-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-xl text-white max-w-[190px] sm:max-w-[260px] text-xs sm:text-sm"
+              style={{ background: '#1a1a1a' }}
+              role="button"
+              tabIndex={0}
+              onClick={openChat}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') openChat();
+              }}
+            >
+              <button
+                onClick={dismissBubbleOnly}
+                className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
+                aria-label="Close"
+              >
+                <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              </button>
+              <div className="pr-5 pt-0.5 sm:pr-6 sm:pt-1 min-h-[20px] sm:min-h-[24px]">
+                {bubbleTyping ? <TypingDots /> : GREETING_TEXT}
+              </div>
+              <div
+                className="absolute -left-2 bottom-3 sm:bottom-5 w-3.5 h-3.5 sm:w-4 sm:h-4 rotate-45"
+                style={{ background: '#1a1a1a' }}
+                aria-hidden
+              />
+            </div>
+          )}
         </div>
       )}
 
       {/* Full chat panel */}
       {isOpen && (
-        <div className="fixed bottom-24 right-6 z-50 w-[min(380px,calc(100vw-2rem))] rounded-2xl shadow-2xl border-2 overflow-hidden flex flex-col bg-white" style={{ maxHeight: '70vh', borderColor: 'var(--leaf-200)' }}>
+        <div className="fixed bottom-24 left-4 sm:left-6 z-50 w-[min(380px,calc(100vw-2rem))] rounded-2xl shadow-2xl border-2 overflow-hidden flex flex-col bg-white" style={{ maxHeight: '70vh', borderColor: 'var(--leaf-200)' }}>
           <div className="flex items-center justify-between px-4 py-3 text-white" style={{ background: 'linear-gradient(to right, var(--leaf-600), var(--leaf-500))' }}>
             <span className="font-semibold">{BRAND.shortName}</span>
             <button onClick={closeChat} className="p-1 rounded-full hover:bg-white/20 transition-colors" aria-label="Close">
