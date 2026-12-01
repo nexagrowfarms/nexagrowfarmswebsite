@@ -48,14 +48,11 @@ export default function CheckoutDrawer({ isOpen, onClose }: CheckoutDrawerProps)
     }
   }, [isOpen, hasManualResize, getExpandedWidth]);
 
-  const handleStepChange = useCallback(
-    (_step: 'form' | 'upi') => {
-      if (hasManualResize) return;
-      setDrawerWidth(getExpandedWidth());
-      setIsExpanded(true);
-    },
-    [hasManualResize, getExpandedWidth]
-  );
+  const handleStepChange = useCallback(() => {
+    if (hasManualResize) return;
+    setDrawerWidth(getExpandedWidth());
+    setIsExpanded(true);
+  }, [hasManualResize, getExpandedWidth]);
 
   const toggleExpand = () => {
     setHasManualResize(true);
@@ -131,8 +128,8 @@ export default function CheckoutDrawer({ isOpen, onClose }: CheckoutDrawerProps)
         >
           <div
             className={`w-1.5 h-16 rounded-full transition-colors shadow-sm ${isDragging
-                ? 'bg-[var(--leaf-600)]'
-                : 'bg-gray-300 group-hover:bg-[var(--leaf-500)]'
+              ? 'bg-[var(--leaf-600)]'
+              : 'bg-gray-300 group-hover:bg-[var(--leaf-500)]'
               }`}
           />
         </div>
