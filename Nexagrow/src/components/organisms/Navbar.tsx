@@ -11,7 +11,7 @@ import { useState, useEffect, useRef } from "react";
 import { FiUser, FiShoppingBag, FiSearch, FiX, FiMenu, FiHeart } from "react-icons/fi";
 import { useCart } from '@/app/context/CartContext';
 import { useWishlist } from '@/app/context/WishlistContext';
-import Link from "next/link"; 
+import Link from "next/link";
 import Image from "next/image";
 import CartDrawer from "./CartDrawer";
 import CheckoutDrawer from "./CheckoutDrawer";
@@ -24,10 +24,10 @@ import { BRAND } from '@/lib/brand';
 
 const GoogleIcon = () => (
   <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
-    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
   </svg>
 );
 
@@ -52,11 +52,11 @@ const LoginModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void 
   return (
     <>
       {/* Backdrop with blur effect */}
-      <div 
+      <div
         className="fixed inset-0 bg-white bg-opacity-20 backdrop-blur-sm z-[100] transition-all"
         onClick={onClose}
       />
-      
+
       {/* Popup */}
       <div className="fixed inset-0 z-[101] flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4 transform transition-all border border-orange-100">
@@ -84,7 +84,7 @@ const LoginModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void 
                 <FiShoppingBag className="h-8 w-8 text-orange-500" />
               </div>
             </div>
-            
+
             <div className="text-center mb-6">
               <h4 className="text-xl font-semibold text-gray-800 mb-2">
                 Please Sign In First
@@ -145,21 +145,19 @@ const MobileMenuSlider = ({ isOpen, onClose, session }: { isOpen: boolean; onClo
   return (
     <>
       {/* Backdrop */}
-      <div 
-        className={`fixed inset-0 bg-black bg-opacity-50 z-[90] transition-opacity duration-300 ${
-          isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
+      <div
+        className={`fixed inset-0 bg-black bg-opacity-50 z-[90] transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
         onClick={onClose}
       />
-      
+
       {/* Slider */}
       <div
-        className={`fixed top-0 left-0 h-full w-80 backdrop-blur-sm z-[95] transform transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        } shadow-xl`}
+        className={`fixed top-0 left-0 h-full w-80 backdrop-blur-sm z-[95] transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'
+          } shadow-xl`}
         style={{ backgroundColor: 'color-mix(in srgb, var(--cream) 95%, transparent)' }}
       >
-        
+
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b" style={{ borderColor: 'var(--leaf-200)', background: 'linear-gradient(to right, var(--cream), var(--paper))' }}>
           <div className="flex items-center space-x-3">
@@ -183,14 +181,14 @@ const MobileMenuSlider = ({ isOpen, onClose, session }: { isOpen: boolean; onClo
 
         {/* Navigation Links */}
         <div className="py-4">
-          <Link 
-            href="/" 
+          <Link
+            href="/"
             onClick={onClose}
             className="flex items-center px-6 py-4 text-green-800 hover:bg-gradient-to-r hover:from-green-50 hover:to-green-100 hover:text-green-900 transition-all font-semibold"
           >
             Home
           </Link>
-          
+
           <Link
             href="/AboutUs"
             onClick={onClose}
@@ -198,25 +196,25 @@ const MobileMenuSlider = ({ isOpen, onClose, session }: { isOpen: boolean; onClo
           >
             About us
           </Link>
-          
-          <Link 
-            href="/collections/moringa" 
+
+          <Link
+            href="/collections/moringa"
             onClick={onClose}
             className="flex items-center px-6 py-4 text-green-800 hover:bg-gradient-to-r hover:from-green-50 hover:to-green-100 hover:text-green-900 transition-all font-semibold"
           >
             Our products
           </Link>
-          
-          <Link 
-            href="/contact" 
+
+          <Link
+            href="/contact"
             onClick={onClose}
             className="flex items-center px-6 py-4 text-green-800 hover:bg-gradient-to-r hover:from-green-50 hover:to-green-100 hover:text-green-900 transition-all font-semibold"
           >
             Contact
           </Link>
-          
-          <Link 
-            href="/wishlist" 
+
+          <Link
+            href="/wishlist"
             onClick={onClose}
             className="flex items-center px-6 py-4 text-green-800 hover:bg-gradient-to-r hover:from-green-50 hover:to-green-100 hover:text-green-900 transition-all font-semibold"
           >
@@ -242,7 +240,7 @@ const MobileMenuSlider = ({ isOpen, onClose, session }: { isOpen: boolean; onClo
                   </div>
                 </div>
               </div>
-              
+
               {/* Menu Items */}
               <Link href="/account" onClick={onClose} className="flex items-center px-6 py-4 font-semibold transition-all hover:opacity-80" style={{ color: 'var(--leaf-800)' }}>
                 My Account
@@ -250,7 +248,7 @@ const MobileMenuSlider = ({ isOpen, onClose, session }: { isOpen: boolean; onClo
               <Link href="/my-orders" onClick={onClose} className="flex items-center px-6 py-4 font-semibold transition-all hover:opacity-80" style={{ color: 'var(--leaf-800)' }}>
                 My Orders
               </Link>
-              
+
               {/* Sign Out */}
               <button
                 onClick={() => {
@@ -356,32 +354,32 @@ export default function Navbar() {
         setIsLoadingSearch(false);
       }
     }, 300);
-  
+
     return () => {
       clearTimeout(timeout);
       setIsLoadingSearch(false);
     };
   }, [searchQuery, allProducts]);
-  
+
   // Handle product click
   const handleProductClick = (product: SearchProduct) => {
     console.log('Clicked product:', product);
-    
+
     const searchParams = new URLSearchParams({
       _pos: '1',
       _psq: searchQuery.substring(0, 4),
       _ss: 'e',
       _v: '1.0'
     });
-    
+
     if (!product._id) {
       console.error('Product ID is missing!');
       return;
     }
-    
+
     const url = `/products/${product._id}?${searchParams.toString()}`;
     console.log('Navigating to URL:', url);
-    
+
     // Navigate to product page
     window.location.href = url;
   };
@@ -406,23 +404,9 @@ export default function Navbar() {
   const { wishlistCount } = useWishlist();
 
   return (
-    <div className="relative">
-      {/* Decorative Leaves - Left Edge */}
-      <div className="absolute left-0 top-0 bottom-0 w-16 md:w-24 opacity-20 z-0">
-        <div className="h-full flex items-center">
-          <div className="w-full h-3/4 rounded-r-full blur-md" style={{ backgroundColor: 'var(--moss)' }}></div>
-        </div>
-      </div>
-      
-      {/* Decorative Leaves - Right Edge */}
-      <div className="absolute right-0 top-0 bottom-0 w-16 md:w-24 opacity-20 z-0">
-        <div className="h-full flex items-center justify-end">
-          <div className="w-full h-3/4 rounded-l-full blur-md" style={{ backgroundColor: 'var(--moss)' }}></div>
-        </div>
-      </div>
-
-      <div 
-        className="fixed top-0 left-0 right-0 z-40 transition-all duration-300 overflow-visible shadow-xl"
+    <>
+      <header
+        className="sticky top-0 z-40 transition-all duration-300 overflow-visible shadow-xl"
         style={{ background: 'linear-gradient(to bottom right, var(--leaf-600), var(--leaf-500))' }}
       >
         {/* Contact card inspired overlays and subtle decorative circles clipped to navbar */}
@@ -434,163 +418,153 @@ export default function Navbar() {
 
         {/* Moving announcement bar */}
         <AnnouncementBar />
-        
-        <div className="relative flex items-center justify-between px-2 sm:px-6 lg:px-8 py-0 mx-auto w-full h-16 sm:h-20 md:h-24 min-h-16 sm:min-h-20 md:min-h-24 overflow-visible" style={{ maxWidth: 'var(--content-max)' }}>
-          
-          {/* Mobile Hamburger Menu - Left Side */}
-          <div className="flex items-center space-x-2 sm:space-x-4 z-10 h-full min-w-0">
+
+        <div className="relative flex items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 lg:px-10 py-0 mx-auto w-full h-[93px] sm:h-[116px] md:h-[139px] min-h-[93px] sm:min-h-[116px] md:min-h-[139px] overflow-visible" style={{ maxWidth: 'var(--content-max)' }}>
+
+          {/* Left Side: Mobile Hamburger + Logo + Primary Nav Links (Aduna-style left-aligned) */}
+          <div className="flex items-center z-10 h-full min-w-0">
             <button
               onClick={() => setIsMobileMenuOpen(true)}
-              className="p-1.5 sm:p-2 rounded-lg hover:bg-white/20 transition-colors md:hidden text-white"
+              className="p-2 mr-2 rounded-lg hover:bg-white/20 transition-colors md:hidden text-white"
               aria-label="Open navigation menu"
             >
-              <FiMenu className="h-6 w-6 drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
+              <FiMenu className="h-[30px] w-[30px] drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
             </button>
-            
+
             {/* Logo Left */}
-            <Link href="/" className="cursor-pointer hover:scale-105 transition-transform duration-300 flex items-center shrink-0 self-center h-[46px] sm:h-[64px] md:h-[80px] w-auto min-w-[70px] max-w-[130px] sm:max-w-[180px]">
+            <Link href="/" className="cursor-pointer hover:scale-105 transition-transform duration-300 block shrink-0 self-center h-[68px] sm:h-[92px] md:h-[114px]">
               <Image
                 src={BRAND.navbarLogo}
                 alt={BRAND.shortName}
-                className="h-full w-auto object-contain object-left drop-shadow-md brightness-0 invert"
-                width={170}
-                height={132}
+                className="h-full w-auto max-w-none object-contain object-left drop-shadow-md brightness-0 invert"
+                style={{ height: '100%', width: 'auto' }}
+                width={369}
+                height={286}
                 priority
               />
             </Link>
-          </div>
 
-          {/* Right side: nav links + actions + logo */}
-          <div className="flex flex-1 justify-end items-center gap-1 sm:gap-2 md:gap-4 lg:gap-6 min-w-0 ml-2 sm:ml-4 z-10">
-            {/* Navigation Links (Desktop Only) */}
-            <div className="hidden md:flex items-center space-x-4 lg:space-x-6 shrink-0">
-              <Link 
-                href="/" 
-                className="font-semibold transition-colors text-sm py-2 px-2 drop-shadow-sm hover:underline whitespace-nowrap"
+            {/* Primary Navigation Links next to Logo (Desktop Only) */}
+            <nav className="hidden md:flex items-center space-x-6 lg:space-x-8 md:ml-8 lg:ml-12">
+              <Link
+                href="/"
+                className="font-semibold transition-colors text-[15px] lg:text-base py-2 px-1 drop-shadow-sm hover:underline whitespace-nowrap"
                 style={{ color: 'var(--leaf-100)' }}
               >
                 Home
               </Link>
-              
+
               <Link
                 href="/AboutUs"
-                className="font-semibold transition-colors cursor-pointer text-sm py-2 px-2 drop-shadow-sm hover:underline whitespace-nowrap"
+                className="font-semibold transition-colors cursor-pointer text-[15px] lg:text-base py-2 px-1 drop-shadow-sm hover:underline whitespace-nowrap"
                 style={{ color: 'var(--leaf-100)' }}
               >
                 About us
               </Link>
-              
-              <Link 
-                href="/collections/moringa" 
-                className="font-semibold transition-colors text-sm py-2 px-2 drop-shadow-sm hover:underline whitespace-nowrap"
+
+              <Link
+                href="/collections/moringa"
+                className="font-semibold transition-colors text-[15px] lg:text-base py-2 px-1 drop-shadow-sm hover:underline whitespace-nowrap"
                 style={{ color: 'var(--leaf-100)' }}
               >
                 Our products
               </Link>
-              
-              <Link 
-                href="/contact" 
-                className="font-semibold transition-colors text-sm py-2 px-2 drop-shadow-sm hover:underline whitespace-nowrap"
+
+              <Link
+                href="/contact"
+                className="font-semibold transition-colors text-[15px] lg:text-base py-2 px-1 drop-shadow-sm hover:underline whitespace-nowrap"
                 style={{ color: 'var(--leaf-100)' }}
               >
                 Contact
               </Link>
-            </div>
+            </nav>
+          </div>
 
-            {/* Icons Section - compact on mobile to avoid overlap */}
-            <div className="flex items-center shrink-0">
+          {/* Right side: compact icon-only actions */}
+          <div className="flex items-center justify-end ml-auto shrink-0 z-10">
+
+            {/* Icons Section - clean icon-only cluster */}
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               {/* Search Icon */}
-              <button 
+              <button
                 type="button"
-                className="flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:space-x-2 p-2 sm:p-3 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
+                className="flex items-center justify-center w-10 h-10 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
                 onClick={() => setShowSearchModal(true)}
                 aria-label="Search products"
+                title="Search"
               >
-                <FiSearch className="text-lg sm:text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
-                <span className="hidden sm:block text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
-                  Search
-                </span>
+                <FiSearch className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
               </button>
 
               {/* Wishlist Icon */}
               <Link
                 href="/wishlist"
-                className="flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:space-x-2 p-2 sm:p-3 hover:bg-white/20 transition-all duration-300 rounded-xl"
+                className="flex items-center justify-center w-10 h-10 hover:bg-white/20 transition-all duration-300 rounded-xl"
                 aria-label={`Wishlist (${wishlistCount} items)`}
+                title="Wishlist"
               >
                 <div className="relative">
-                  <FiHeart className="text-lg sm:text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
-                  <span className="absolute -top-0.5 -right-0.5 text-[10px] bg-white text-green-800 w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-md min-w-4">
+                  <FiHeart className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
+                  <span className="absolute -top-1.5 -right-2 text-[10px] bg-white text-green-800 w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-md min-w-4">
                     {wishlistCount}
                   </span>
                 </div>
-                <span className="hidden sm:block text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
-                  Wishlist
-                </span>
               </Link>
-              
+
               {/* Cart Icon - with login protection */}
-              <button 
+              <button
                 type="button"
-                className="flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:space-x-2 relative cursor-pointer p-2 sm:p-3 hover:bg-white/20 transition-all duration-300 rounded-xl" 
+                className="flex items-center justify-center w-10 h-10 relative cursor-pointer hover:bg-white/20 transition-all duration-300 rounded-xl"
                 onClick={toggleCart}
                 aria-label={`Shopping Cart (${totalCartItems} items)`}
+                title="Cart"
               >
                 <div className="relative">
-                  <FiShoppingBag className="text-lg sm:text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
+                  <FiShoppingBag className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
                   {session && totalCartItems > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 text-[10px] bg-gradient-to-r from-orange-500 to-orange-600 text-white w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-lg">
+                    <span className="absolute -top-1.5 -right-2 text-[10px] bg-gradient-to-r from-orange-500 to-orange-600 text-white w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-lg">
                       {totalCartItems}
                     </span>
                   )}
                   {!session && (
-                    <span className="absolute -top-0.5 -right-0.5 text-[10px] bg-gray-400 text-white w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                    <span className="absolute -top-1.5 -right-2 text-[10px] bg-gray-400 text-white w-4 h-4 rounded-full flex items-center justify-center font-bold">
                       !
                     </span>
                   )}
                 </div>
-                <span className="hidden sm:block text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
-                  Cart
-                </span>
               </button>
 
-              {/* User / Account: link on mobile/tablet (avoids full-screen dropdown), dropdown on large screens only */}
+              {/* User / Account */}
               <div ref={dropdownRef} className="relative flex items-center">
-                {/* Mobile/tablet: icon-only on small screens to avoid overlap, full label from sm */}
+                {/* Mobile/tablet: direct link */}
                 <Link
                   href={session ? "/account" : "/login"}
-                  className="flex md:hidden items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:space-x-2 p-2 sm:p-3 hover:bg-white/20 transition-all duration-300 rounded-xl"
+                  className="flex md:hidden items-center justify-center w-10 h-10 hover:bg-white/20 transition-all duration-300 rounded-xl"
                   aria-label={session ? 'Account' : 'Sign In'}
+                  title={session ? 'Account' : 'Sign In'}
                 >
-                  <FiUser className="text-xl transition-colors drop-shadow-sm shrink-0" style={{ color: 'var(--leaf-200)' }} />
-                  <span className="hidden sm:inline text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
-                    {session ? 'Account' : 'Sign In'}
-                  </span>
+                  <FiUser className="text-xl transition-colors drop-shadow-sm shrink-0" style={{ color: 'var(--leaf-100)' }} />
                 </Link>
 
                 {/* Desktop: When authenticated show dropdown toggle; when logged out link directly to /login */}
                 {session ? (
                   <button
                     type="button"
-                    className="hidden md:flex items-center space-x-2 p-3 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
+                    className="hidden md:flex items-center justify-center w-10 h-10 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
                     onClick={() => setShowDropdown(!showDropdown)}
                     aria-label="Account menu"
+                    title="Account"
                   >
-                    <FiUser className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
-                    <span className="text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
-                      Account
-                    </span>
+                    <FiUser className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
                   </button>
                 ) : (
                   <Link
                     href="/login"
-                    className="hidden md:flex items-center space-x-2 p-3 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
+                    className="hidden md:flex items-center justify-center w-10 h-10 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
                     aria-label="Sign In"
+                    title="Sign In"
                   >
-                    <FiUser className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-200)' }} />
-                    <span className="text-sm font-semibold whitespace-nowrap drop-shadow-sm" style={{ color: 'var(--leaf-100)' }}>
-                      Sign In
-                    </span>
+                    <FiUser className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
                   </Link>
                 )}
 
@@ -611,21 +585,21 @@ export default function Navbar() {
                           </div>
                         </div>
                       </div>
-                      
+
                       {/* Menu Items */}
                       <div className="py-1">
-                        <Link 
-                          href="/account" 
+                        <Link
+                          href="/account"
                           onClick={() => setShowDropdown(false)}
-                          className="block px-4 py-3 text-sm font-semibold transition-all duration-200 hover:opacity-80" 
+                          className="block px-4 py-3 text-sm font-semibold transition-all duration-200 hover:opacity-80"
                           style={{ color: 'var(--leaf-800)' }}
                         >
                           My Account
                         </Link>
-                        <Link 
-                          href="/my-orders" 
+                        <Link
+                          href="/my-orders"
                           onClick={() => setShowDropdown(false)}
-                          className="block px-4 py-3 text-sm font-semibold transition-all duration-200 hover:opacity-80" 
+                          className="block px-4 py-3 text-sm font-semibold transition-all duration-200 hover:opacity-80"
                           style={{ color: 'var(--leaf-800)' }}
                         >
                           My Orders
@@ -651,37 +625,37 @@ export default function Navbar() {
               </div>
 
             </div>
-
-            {/* Cart Drawer - only show if authenticated */}
-            {session && (
-              <CartDrawer
-                isOpen={isCartOpen}
-                onClose={() => setIsCartOpen(false)}
-                onCheckoutRequested={() => {
-                  setIsCartOpen(false);
-                  setIsCheckoutDrawerOpen(true);
-                }}
-              />
-            )}
-
-            {/* Checkout slide-in drawer - resizable & expandable, with full-page option */}
-            {session && (
-              <CheckoutDrawer
-                isOpen={isCheckoutDrawerOpen}
-                onClose={() => setIsCheckoutDrawerOpen(false)}
-              />
-            )}
           </div>
         </div>
-      </div>
+      </header>
 
-     {/* Mobile Menu Slider */}
-<MobileMenuSlider 
-  isOpen={isMobileMenuOpen} 
-  onClose={() => setIsMobileMenuOpen(false)}
-  session={session}
-/>
-      
+      {/* Cart Drawer - only show if authenticated */}
+      {session && (
+        <CartDrawer
+          isOpen={isCartOpen}
+          onClose={() => setIsCartOpen(false)}
+          onCheckoutRequested={() => {
+            setIsCartOpen(false);
+            setIsCheckoutDrawerOpen(true);
+          }}
+        />
+      )}
+
+      {/* Checkout slide-in drawer - resizable & expandable, with full-page option */}
+      {session && (
+        <CheckoutDrawer
+          isOpen={isCheckoutDrawerOpen}
+          onClose={() => setIsCheckoutDrawerOpen(false)}
+        />
+      )}
+
+      {/* Mobile Menu Slider */}
+      <MobileMenuSlider
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+        session={session}
+      />
+
 
       {/* Login Modal */}
       <LoginModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
@@ -690,14 +664,14 @@ export default function Navbar() {
       {showSearchModal && (
         <div className="fixed inset-0 bg-white bg-opacity-95 backdrop-blur-sm z-50 animate-in fade-in duration-300">
           <div className="flex flex-col h-full">
-            
+
             {/* Search Header */}
             <div className="flex items-center justify-center py-6 sm:py-8 border-b rounded-2xl" style={{ borderColor: 'var(--leaf-200)', background: 'linear-gradient(to right, var(--leaf-50), #fff)' }}>
               <div className="w-full max-w-2xl px-4">
                 <h2 className="text-2xl sm:text-3xl font-bold text-center mb-6" style={{ color: 'var(--leaf-800)' }}>
                   Search our site
                 </h2>
-                
+
                 {/* Search Input */}
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -723,7 +697,7 @@ export default function Navbar() {
                   )}
                 </div>
               </div>
-              
+
               {/* Close Button */}
               <button
                 onClick={closeSearchModal}
@@ -738,7 +712,7 @@ export default function Navbar() {
             {/* Search Results */}
             <div className="flex-1 overflow-y-auto" style={{ background: 'linear-gradient(to bottom, #fff, var(--leaf-50))' }}>
               <div className="max-w-4xl mx-auto px-4 py-8">
-                
+
                 {searchQuery && (
                   <div className="mb-6">
                     <div className="flex items-center justify-between mb-4">
@@ -749,7 +723,7 @@ export default function Navbar() {
                         </button>
                       )}
                     </div>
-                    
+
                     {isLoadingSearch ? (
                       <div className="flex items-center justify-center py-12">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: 'var(--leaf-500)' }}></div>
@@ -779,7 +753,7 @@ export default function Navbar() {
                                 </div>
                               )}
                             </div>
-                            
+
                             {/* Product Details */}
                             <div className="p-4" style={{ background: 'linear-gradient(to bottom, #fff, var(--leaf-50))' }}>
                               <h4 className="font-bold mb-2 line-clamp-2" style={{ color: 'var(--leaf-800)' }}>
@@ -822,6 +796,6 @@ export default function Navbar() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

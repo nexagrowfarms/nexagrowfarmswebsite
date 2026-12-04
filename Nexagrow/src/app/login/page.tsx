@@ -88,7 +88,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--cream))' }}>
       <Navbar />
-      <main className="pt-32 md:pt-40 pb-16 px-4 flex flex-col items-center justify-center">
+      <main className="pt-12 md:pt-16 pb-16 px-4 flex flex-col items-center justify-center">
         <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border-2 p-8" style={{ borderColor: 'var(--leaf-200)' }}>
           <h1 className="text-2xl font-bold text-center mb-8" style={{ color: 'var(--leaf-800)' }}>
             Sign in

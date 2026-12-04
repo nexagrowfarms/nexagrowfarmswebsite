@@ -48,10 +48,7 @@ const Hero = () => {
         </div>
       </div>
 
-      {/* Transparent navbar overlay area - allows navbar to blend seamlessly */}
-      <div className="absolute top-0 left-0 right-0 h-20 z-30 pointer-events-none"></div>
-
-      <div className="relative z-10 w-full mx-auto px-4 sm:px-6 md:px-8 lg:px-8 pt-24 sm:pt-36 md:pt-44 lg:pt-48 pb-6 sm:pb-10 md:pb-12 h-full min-h-[85vh] sm:min-h-[600px] md:min-h-[650px] lg:min-h-[700px] flex flex-col justify-start sm:justify-center" style={{ maxWidth: 'var(--content-max)', paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
+      <div className="relative z-10 w-full mx-auto px-4 sm:px-6 md:px-8 lg:px-8 pt-8 sm:pt-12 md:pt-16 pb-6 sm:pb-10 md:pb-12 h-full min-h-[85vh] sm:min-h-[600px] md:min-h-[650px] lg:min-h-[700px] flex flex-col justify-start sm:justify-center" style={{ maxWidth: 'var(--content-max)', paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-8 items-center h-full">
           {/* Left Side - Content - compact typography on mobile to avoid covering product pouch */}
           <div className="space-y-2 sm:space-y-5 md:space-y-6 lg:space-y-8 max-w-sm sm:max-w-none">

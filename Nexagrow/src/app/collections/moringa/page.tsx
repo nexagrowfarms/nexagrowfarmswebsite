@@ -144,7 +144,7 @@ export default function MoringaCollection() {
 
   if (loading) {
     return (
-      <div className="min-h-screen mt-16" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
+      <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
         <Navbar />
         <div className="flex justify-center items-center py-24">
           <div className="text-center">
@@ -157,7 +157,7 @@ export default function MoringaCollection() {
   }
 
   return (
-    <div className="min-h-screen mt-16 py-12 pt-24 relative" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
+    <div className="min-h-screen pb-10 relative" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />
       <div className="py-12 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -30,7 +30,7 @@ export default function BlogPostPage() {
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />
-      <div className="max-w-3xl mx-auto px-4 pt-32 pb-12">
+      <div className="max-w-3xl mx-auto px-4 pt-10 pb-12">
         <Link
           href="/blog"
           className="inline-flex items-center gap-2 text-sm font-medium mb-6 transition-colors"

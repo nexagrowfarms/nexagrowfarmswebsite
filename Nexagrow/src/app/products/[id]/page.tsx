@@ -224,7 +224,7 @@ export default function ProductPage() {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--leaf-50)' }}>
         <Navbar />
-        <div className="text-center pt-32">
+        <div className="text-center pt-12">
           <h1 className="text-2xl font-bold mb-4" style={{ color: 'var(--leaf-800)' }}>Product Not Found</h1>
           <p className="mb-2" style={{ color: 'var(--leaf-700)' }}>{error || 'The product you are looking for does not exist.'}</p>
           <Link href="/" className="inline-flex items-center font-medium" style={{ color: 'var(--leaf-600)' }}>
@@ -239,7 +239,7 @@ export default function ProductPage() {
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--cream))' }}>
       <Navbar />
 
-      <div className="max-w-6xl mx-auto px-4 pt-28 sm:pt-32 pb-16">
+      <div className="max-w-6xl mx-auto px-4 pt-8 sm:pt-12 pb-16">
         {/* Breadcrumb */}
         <nav className="mb-6 text-sm">
           <Link href="/" className="hover:underline" style={{ color: 'var(--leaf-600)' }}>Home</Link>

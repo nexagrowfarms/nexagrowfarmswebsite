@@ -6,7 +6,7 @@ export default function RefundPolicyPage() {
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--cream))' }}>
       <Navbar />
-      <div className="max-w-3xl mx-auto px-4 pt-32 pb-16">
+      <div className="max-w-3xl mx-auto px-4 pt-10 pb-16">
         <h1 className="text-3xl font-bold mb-6" style={{ color: 'var(--leaf-800)' }}>Refund Policy</h1>
         <p className="text-gray-600 mb-6">
           {BRAND.name} aims to ensure your satisfaction. If you are not satisfied with your purchase, please contact us.

@@ -51,7 +51,7 @@ html {
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   /* Scrollbar: thin overlay, appears on scroll and fades when idle */
   scrollbar-width: thin;
   scrollbar-color: var(--leaf-600) transparent;
@@ -78,7 +78,7 @@ body {
   font-family: var(--font-avenir-fallback), "Avenir Next", "Avenir", ui-sans-serif, system-ui, sans-serif;
   background-color: var(--cream);
   color: var(--charcoal);
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
   min-height: -webkit-fill-available;
   scrollbar-width: thin;
