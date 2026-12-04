@@ -287,7 +287,7 @@ export function EnquiryForm() {
   };
 
   return (
-    <div className="min-h-screen  p-4">
+    <div className="min-h-screen p-0 sm:p-4">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="text-center mb-8">
@@ -301,9 +301,9 @@ export function EnquiryForm() {
           <p className="text-gray-600 text-lg">Nourishing You, Empowering Them</p>
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-8">
+        <div className="grid lg:grid-cols-2 gap-6 sm:gap-8">
           {/* Left Side - Image and Info */}
-          <div className="space-y-6">
+          <div className="space-y-6 min-w-0">
             <div className="relative overflow-hidden rounded-2xl shadow-xl">
               <div className="h-96 flex items-center justify-center" style={{ background: 'linear-gradient(to bottom right, var(--leaf-300), var(--leaf-400), var(--stem-light))' }} />
               <div className="absolute inset-0">
@@ -345,7 +345,7 @@ export function EnquiryForm() {
           </div>
 
           {/* Right Side - Form */}
-          <div className="bg-white rounded-2xl shadow-xl p-8">
+          <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-8 min-w-0">
             <div className="mb-6">
               <h2 className="text-2xl font-bold text-gray-800 mb-2">Quick Enquiry</h2>
               <p className="text-gray-600">
@@ -471,8 +471,8 @@ export function EnquiryForm() {
               </div>
 
               {/* Product and Quantity */}
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
+              <div className="grid md:grid-cols-2 gap-4 min-w-0">
+                <div className="min-w-0">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <Package className="w-4 h-4 inline mr-1" />
                     Product/Service *
@@ -487,7 +487,7 @@ export function EnquiryForm() {
                     onBlur={handleBlur}
                     required
                     disabled={productsLoading}
-                    className={getInputClasses('product')}
+                    className={`${getInputClasses('product')} max-w-full min-w-0`}
                   >
                     <option value="">
                       {productsLoading ? 'Loading products...' : 'Select a product'}

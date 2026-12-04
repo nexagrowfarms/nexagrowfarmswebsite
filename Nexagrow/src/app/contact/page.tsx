@@ -12,7 +12,7 @@ export default function ContactPage() {
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />
       
-      <div className="max-w-7xl mx-auto px-4 pt-36 sm:pt-40 md:pt-44 pb-12">
+      <div className="max-w-7xl mx-auto px-4 pt-8 sm:pt-12 pb-12">
         {/* Header */}
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 mb-4">
@@ -92,7 +92,7 @@ export default function ContactPage() {
         </div>
 
         {/* Enquiry Form */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
+        <div className="bg-white rounded-2xl shadow-xl p-3 sm:p-8 overflow-hidden">
           <EnquiryForm />
         </div>
       </div>

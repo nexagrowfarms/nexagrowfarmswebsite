@@ -6,10 +6,10 @@ import { BRAND } from '@/lib/brand';
 
 const AboutUs = () => {
   return (
-    <div className="min-h-screen overflow-x-hidden" style={{ background: 'linear-gradient(to bottom right, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
+    <div className="min-h-screen overflow-x-clip" style={{ background: 'linear-gradient(to bottom right, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />
 
-      <div className="pt-36 sm:pt-40 md:pt-44" />
+      <div className="pt-8 sm:pt-12" />
 
       {/* Header */}
       <div className="relative text-center py-16 px-4 sm:px-6 lg:px-8">
