@@ -419,20 +419,101 @@ export default function Navbar() {
         {/* Moving announcement bar */}
         <AnnouncementBar />
 
-        <div className="relative flex items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 lg:px-10 py-0 mx-auto w-full h-[93px] sm:h-[116px] md:h-[139px] min-h-[93px] sm:min-h-[116px] md:min-h-[139px] overflow-visible" style={{ maxWidth: 'var(--content-max)' }}>
-
-          {/* Left Side: Mobile Hamburger + Logo + Primary Nav Links (Aduna-style left-aligned) */}
-          <div className="flex items-center z-10 h-full min-w-0">
+        {/* Mobile Navbar (< md): Left [Menu + Search], Center [Logo], Right [Wishlist + Cart + Account] */}
+        <div className="relative flex md:hidden items-center justify-between px-3 py-0 mx-auto w-full h-[93px] sm:h-[116px] min-h-[93px] sm:min-h-[116px] overflow-visible z-10">
+          {/* Left: Menu + Search */}
+          <div className="flex-1 flex items-center justify-start gap-1 min-w-0">
             <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="p-2 mr-2 rounded-lg hover:bg-white/20 transition-colors md:hidden text-white"
+              className="p-2 rounded-lg hover:bg-white/20 transition-colors text-white"
               aria-label="Open navigation menu"
             >
-              <FiMenu className="h-[30px] w-[30px] drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
+              <FiMenu className="h-[28px] w-[28px] drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
             </button>
 
+            <button
+              type="button"
+              className="flex items-center justify-center w-10 h-10 hover:bg-white/20 cursor-pointer transition-all duration-300 rounded-xl"
+              onClick={() => setShowSearchModal(true)}
+              aria-label="Search products"
+              title="Search"
+            >
+              <FiSearch className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
+            </button>
+          </div>
+
+          {/* Center: Logo */}
+          <div className="shrink-0 flex items-center justify-center">
+            <Link href="/" className="cursor-pointer hover:scale-105 transition-transform duration-300 block h-[68px] sm:h-[92px]">
+              <Image
+                src={BRAND.navbarLogo}
+                alt={BRAND.shortName}
+                className="h-full w-auto max-w-none object-contain object-center drop-shadow-md brightness-0 invert"
+                style={{ height: '100%', width: 'auto' }}
+                width={369}
+                height={286}
+                priority
+              />
+            </Link>
+          </div>
+
+          {/* Right: Wishlist + Cart + Account */}
+          <div className="flex-1 flex items-center justify-end gap-0.5 sm:gap-1 min-w-0">
+            <Link
+              href="/wishlist"
+              className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 hover:bg-white/20 transition-all duration-300 rounded-xl"
+              aria-label={`Wishlist (${wishlistCount} items)`}
+              title="Wishlist"
+            >
+              <div className="relative">
+                <FiHeart className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
+                <span className="absolute -top-1.5 -right-2 text-[10px] bg-white text-green-800 w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-md min-w-4">
+                  {wishlistCount}
+                </span>
+              </div>
+            </Link>
+
+            <button
+              type="button"
+              className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 relative cursor-pointer hover:bg-white/20 transition-all duration-300 rounded-xl"
+              onClick={toggleCart}
+              aria-label={`Shopping Cart (${totalCartItems} items)`}
+              title="Cart"
+            >
+              <div className="relative">
+                <FiShoppingBag className="text-xl transition-colors drop-shadow-sm" style={{ color: 'var(--leaf-100)' }} />
+                {session && totalCartItems > 0 && (
+                  <span className="absolute -top-1.5 -right-2 text-[10px] bg-gradient-to-r from-orange-500 to-orange-600 text-white w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-lg">
+                    {totalCartItems}
+                  </span>
+                )}
+                {!session && (
+                  <span className="absolute -top-1.5 -right-2 text-[10px] bg-gray-400 text-white w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                    !
+                  </span>
+                )}
+              </div>
+            </button>
+
+            <Link
+              href={session ? "/account" : "/login"}
+              className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 hover:bg-white/20 transition-all duration-300 rounded-xl"
+              aria-label={session ? 'Account' : 'Sign In'}
+              title={session ? 'Account' : 'Sign In'}
+            >
+              <FiUser className="text-xl transition-colors drop-shadow-sm shrink-0" style={{ color: 'var(--leaf-100)' }} />
+            </Link>
+          </div>
+        </div>
+
+        {/* Desktop Navbar (md+): Left [Logo + Links], Right [Icons] */}
+        <div className="relative hidden md:flex items-center justify-between gap-4 px-6 lg:px-10 py-0 mx-auto w-full h-[139px] min-h-[139px] overflow-visible" style={{ maxWidth: 'var(--content-max)' }}>
+
+          {/* Left Side: Logo + Primary Nav Links */}
+          <div className="flex items-center z-10 h-full min-w-0">
             {/* Logo Left */}
-            <Link href="/" className="cursor-pointer hover:scale-105 transition-transform duration-300 block shrink-0 self-center h-[68px] sm:h-[92px] md:h-[114px]">
+            <Link href="/" className="cursor-pointer hover:scale-105 transition-transform duration-300 block shrink-0 self-center h-[114px]">
               <Image
                 src={BRAND.navbarLogo}
                 alt={BRAND.shortName}
