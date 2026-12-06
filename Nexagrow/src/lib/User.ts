@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+export type UserRole = 'user' | 'admin';
+
 export interface IUser {
   _id?: mongoose.Types.ObjectId;
   email: string;
@@ -7,6 +9,7 @@ export interface IUser {
   name?: string | null;
   image?: string | null;
   provider: 'credentials' | 'google' | 'yahoo';
+  role?: UserRole;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -32,6 +35,11 @@ const userSchema = new mongoose.Schema<IUser>(
       type: String,
       enum: ['credentials', 'google', 'yahoo'],
       required: true,
+    },
+    role: {
+      type: String,
+      enum: ['user', 'admin'],
+      default: 'user',
     },
   },
   { timestamps: true }

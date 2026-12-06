@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSession, signOut } from 'next-auth/react';
+import Link from 'next/link';
 import { Eye, Calendar, User, Package, Filter,  DollarSign, Clock, CheckCircle, Lock, Plus } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -78,6 +80,8 @@ type PaymentStatusType = 'pending' | 'paid';
 
 export default function AdminOrders(): React.JSX.Element {
   const router = useRouter();
+  const { data: session, status } = useSession();
+  const isAdmin = status === 'authenticated' && session?.user?.role === 'admin';
   const [orders, setOrders] = useState<Order[]>([]);
   const [stats, setStats] = useState<Partial<OrderStats>>({});
   const [loading, setLoading] = useState<boolean>(true);
@@ -130,8 +134,12 @@ export default function AdminOrders(): React.JSX.Element {
   }, [currentPage, statusFilter]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    if (isAdmin) {
+      fetchOrders();
+    } else if (status !== 'loading') {
+      setLoading(false);
+    }
+  }, [isAdmin, status, fetchOrders]);
 
   const updateOrderStatus = async (orderId: string, newStatus: 'confirmed' | 'delivered' | 'cancelled'): Promise<void> => {
     try {
@@ -203,22 +211,42 @@ export default function AdminOrders(): React.JSX.Element {
     setShowModal(false);
     setSelectedOrder(null);
   };
-      const [, setIsAuthenticated] = useState(false);
-        const handleLogout = () => {
-        setIsAuthenticated(false);
-      };
-        const handleAdmin = () => {
-      // Redirect to admin page
-      router.push('/admin');
-    };
-    const [drawerOpen, setDrawerOpen] = useState(false);
+  const handleLogout = () => {
+    signOut({ callbackUrl: '/' });
+  };
+  const handleAdmin = () => {
+    // Redirect to admin page
+    router.push('/admin');
+  };
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  if (loading) {
+  if (status === 'loading' || loading) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-t-transparent rounded-full animate-spin mx-auto mb-4" style={{ borderColor: 'var(--leaf-500)', borderTopColor: 'transparent' }}></div>
           <p className="text-gray-600">Loading orders...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-[50vh] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-md border p-8 text-center" style={{ borderColor: 'var(--leaf-200)' }}>
+          <Lock className="w-10 h-10 mx-auto mb-4 text-red-600" />
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Admin Access Required</h1>
+          <p className="text-sm text-gray-600 mb-6">
+            You must be signed in with an administrator account to view orders.
+          </p>
+          <Link
+            href="/login?callbackUrl=/admin/orders"
+            className="inline-block px-5 py-2.5 rounded-xl font-semibold text-white"
+            style={{ backgroundColor: 'var(--leaf-600)' }}
+          >
+            Sign in
+          </Link>
         </div>
       </div>
     );

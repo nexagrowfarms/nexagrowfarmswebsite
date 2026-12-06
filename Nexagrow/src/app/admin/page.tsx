@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useSession, signOut } from "next-auth/react";
 import AddProducts from "@/components/AddProduct";
-import AdminLogin from "@/components/AdminLoginForm";
 import { Package, Edit, Trash2, Plus, IndianRupee, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
@@ -42,28 +43,11 @@ interface Product {
 
 export default function AdminPanel() {
   const router = useRouter();
-  
-  // Authentication states
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-  const ADMIN_CREDENTIALS = {
-    username: 'admin',
-    password: 'admin'
-  };
-
-  const handleLogin = async (username: string, password: string) => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    if (username === ADMIN_CREDENTIALS.username && 
-        password === ADMIN_CREDENTIALS.password) {
-      setIsAuthenticated(true);
-    } else {
-      throw new Error('Invalid username or password');
-    }
-  };
+  const { data: session, status } = useSession();
+  const isAdmin = status === "authenticated" && session?.user?.role === "admin";
 
   const handleLogout = () => {
-    setIsAuthenticated(false);
+    signOut({ callbackUrl: "/" });
   };
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -89,10 +73,10 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAdmin) {
       fetchProducts();
     }
-  }, [isAuthenticated]);
+  }, [isAdmin]);
 
   const totalProducts = products.length;
   const allPrices = [
@@ -101,8 +85,36 @@ export default function AdminPanel() {
   const minPrice = allPrices.length > 0 ? Math.min(...allPrices) : 0;
   const maxPrice = allPrices.length > 0 ? Math.max(...allPrices) : 0;
 
-  if (!isAuthenticated) {
-    return <AdminLogin onLogin={handleLogin} />;
+  if (status === "loading") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div
+          className="w-10 h-10 border-4 border-t-transparent rounded-full animate-spin"
+          style={{ borderColor: "var(--leaf-500)", borderTopColor: "transparent" }}
+        />
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-md border p-8 text-center" style={{ borderColor: "var(--leaf-200)" }}>
+          <Lock className="w-10 h-10 mx-auto mb-4 text-red-600" />
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Admin Access Required</h1>
+          <p className="text-sm text-gray-600 mb-6">
+            You must be signed in with an administrator account to access this page.
+          </p>
+          <Link
+            href="/login?callbackUrl=/admin"
+            className="inline-block px-5 py-2.5 rounded-xl font-semibold text-white"
+            style={{ backgroundColor: "var(--leaf-600)" }}
+          >
+            Sign in
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   const handleAddProduct = () => {

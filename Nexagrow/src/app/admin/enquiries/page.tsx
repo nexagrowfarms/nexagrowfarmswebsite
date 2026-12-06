@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSession, signOut } from 'next-auth/react';
+import Link from 'next/link';
 import { Eye, Edit, Calendar, User, Package, Filter, Lock, Plus, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { useRouter } from 'next/navigation';
@@ -58,6 +60,8 @@ type EnquiryStatus = 'new' | 'in-progress' | 'completed' | 'cancelled';
 
 export default function AdminEnquiriesPage(): React.JSX.Element {
   const router = useRouter();
+  const { data: session, status } = useSession();
+  const isAdmin = status === 'authenticated' && session?.user?.role === 'admin';
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [stats, setStats] = useState<Partial<Stats>>({});
   const [loading, setLoading] = useState<boolean>(true);
@@ -115,9 +119,13 @@ export default function AdminEnquiriesPage(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    fetchEnquiries();
-    fetchStats();
-  }, [fetchEnquiries, fetchStats]);
+    if (isAdmin) {
+      fetchEnquiries();
+      fetchStats();
+    } else if (status !== 'loading') {
+      setLoading(false);
+    }
+  }, [isAdmin, status, fetchEnquiries, fetchStats]);
 
   const updateStatus = async (id: string, newStatus: EnquiryStatus): Promise<void> => {
     try {
@@ -135,11 +143,10 @@ export default function AdminEnquiriesPage(): React.JSX.Element {
       console.error('Error updating status:', error);
     }
   };
-    const [, setIsAuthenticated] = useState(false);
-      const handleLogout = () => {
-      setIsAuthenticated(false);
-    };
-      const handleAdmin = () => {
+  const handleLogout = () => {
+    signOut({ callbackUrl: '/' });
+  };
+  const handleAdmin = () => {
     // Redirect to admin page
     router.push('/admin');
   };
@@ -167,12 +174,33 @@ export default function AdminEnquiriesPage(): React.JSX.Element {
     setSelectedEnquiry(enquiry);
   };
 
-  if (loading) {
+  if (status === 'loading' || loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-t-transparent rounded-full animate-spin mx-auto mb-4" style={{ borderColor: 'var(--leaf-500)', borderTopColor: 'transparent' }}></div>
           <p className="text-gray-600">Loading enquiries...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-md border p-8 text-center" style={{ borderColor: 'var(--leaf-200)' }}>
+          <Lock className="w-10 h-10 mx-auto mb-4 text-red-600" />
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Admin Access Required</h1>
+          <p className="text-sm text-gray-600 mb-6">
+            You must be signed in with an administrator account to view enquiries.
+          </p>
+          <Link
+            href="/login?callbackUrl=/admin/enquiries"
+            className="inline-block px-5 py-2.5 rounded-xl font-semibold text-white"
+            style={{ backgroundColor: 'var(--leaf-600)' }}
+          >
+            Sign in
+          </Link>
         </div>
       </div>
     );

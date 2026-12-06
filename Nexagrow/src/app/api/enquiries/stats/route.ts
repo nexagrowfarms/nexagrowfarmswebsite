@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import Enquiry from '@/models/Enquiry';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export async function GET() {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) return auth.response;
+
     await connectDB();
 
     // Get date ranges

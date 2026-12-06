@@ -29,4 +29,3 @@ export { default as SigninPopup } from './SigninPopup';
 export { default as Spotlight } from './Spotlight';
 export { default as Testimonials } from './Testimonials';
 export { default as TopPicksForYou } from './TopPicksForYou';
-export { default as UPIPayment } from './UPIPayment';

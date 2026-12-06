@@ -24,7 +24,6 @@ components/
 │   ├── TopPicksForYou.tsx
 │   ├── Navbar.tsx
 │   ├── ProductExcellence.tsx
-│   ├── UPIPayment.tsx
 │   └── ... (all page-level components)
 ├── ARCHITECTURE.md  # This file
 └── [re-exports]     # Backward-compatible exports (Navbar.tsx, Hero.tsx, etc.)

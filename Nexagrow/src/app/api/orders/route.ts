@@ -5,6 +5,7 @@ import { Cart } from '@/models/Cart'; // Adjust import path
 import { Product } from '@/models/Product';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { isSessionAdmin, requireAdmin } from '@/lib/adminAuth';
 
 // Helper function to find product by ID
 async function findProductById(productId: string) {
@@ -320,6 +321,13 @@ export async function GET(request: NextRequest) {
 
     // Security: Users can only see their own orders unless they're admin
     if (isAdmin) {
+      const hasAdminAccess = await isSessionAdmin(session);
+      if (!hasAdminAccess) {
+        return NextResponse.json(
+          { error: 'Forbidden - Admin access required' },
+          { status: 403 }
+        );
+      }
       // Admin can see all orders or filter by specific user
       if (requestedUserId) {
         query.userId = requestedUserId;
@@ -403,25 +411,10 @@ export async function GET(request: NextRequest) {
 // PUT: Update order status (for admin)
 export async function PUT(request: NextRequest) {
   try {
-    await connectDB();
-    
-    // Check if user is admin
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+    const auth = await requireAdmin();
+    if (!auth.ok) return auth.response;
 
-    // Add admin check here if you have role-based access
-    // const isAdmin = session.user?.role === 'admin';
-    // if (!isAdmin) {
-    //   return NextResponse.json(
-    //     { error: 'Forbidden - Admin access required' },
-    //     { status: 403 }
-    //   );
-    // }
+    await connectDB();
     
     const body = await request.json();
     const { orderId, orderStatus, paymentStatus, adminNotes } = body;
@@ -534,6 +527,13 @@ export async function DELETE(request: NextRequest) {
     const query: OrderQuery = { orderId };
     
     if (isAdmin) {
+      const hasAdminAccess = await isSessionAdmin(session);
+      if (!hasAdminAccess) {
+        return NextResponse.json(
+          { error: 'Forbidden - Admin access required' },
+          { status: 403 }
+        );
+      }
       // Admin can cancel any order, optionally filter by userId
       if (requestedUserId) {
         query.userId = requestedUserId;

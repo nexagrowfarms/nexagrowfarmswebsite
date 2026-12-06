@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
 import Enquiry from '@/models/Enquiry';
+import { requireAdmin } from '@/lib/adminAuth';
 
 interface Params {
   id: string;
@@ -11,6 +12,9 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<Params> }
 ) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
   const { id } = await params; // Await the params Promise
 
   try {
@@ -46,6 +50,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<Params> }
 ) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
   const { id } = await params; // Await the params Promise
 
   try {

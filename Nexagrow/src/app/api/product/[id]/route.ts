@@ -4,6 +4,7 @@ import { Product } from "@/models/Product";
 import cloudinary from "@/lib/cloudinary";
 import { isValidPricingUnit } from "@/lib/pricingUnits";
 import { DEFAULT_PRODUCTS } from "@/lib/defaultProducts";
+import { requireAdmin } from "@/lib/adminAuth";
 
 interface Pricing {
   quantity: number;
@@ -88,6 +89,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
   const { id } = await params;
 
   if (!/^[0-9a-fA-F]{24}$/.test(id)) {

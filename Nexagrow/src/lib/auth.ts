@@ -4,11 +4,21 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import type { OAuthConfig, OAuthUserConfig } from "next-auth/providers/oauth";
 import { connectDB } from "@/lib/db";
 // import User, { IUser } from "../models/User";
-import User, { IUser } from "./User";
+import User, { IUser, UserRole } from "./User";
 
 import bcrypt from "bcryptjs";
 
-// Extend the Session type to include the id property
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return adminEmails.includes(normalized);
+}
+
+// Extend the Session, User, and JWT types to include id and role
 declare module "next-auth" {
   interface Session {
     user: {
@@ -16,7 +26,19 @@ declare module "next-auth" {
       name?: string | null;
       email?: string | null;
       image?: string | null;
+      role?: UserRole;
     };
+  }
+
+  interface User {
+    role?: UserRole;
+  }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT {
+    id?: string;
+    role?: UserRole;
   }
 }
 
@@ -134,11 +156,14 @@ export const authOptions: AuthOptions = {
             return null;
           }
           console.log("[Auth] Credentials valid, returning user id:", user._id);
+          const role: UserRole =
+            user.role === "admin" || isAdminEmail(user.email) ? "admin" : "user";
           return {
             id: String(user._id),
             email: user.email,
             name: user.name ?? user.email,
             image: user.image ?? null,
+            role,
           };
         } catch (err) {
           console.error("[Auth] authorize error", err);
@@ -149,13 +174,39 @@ export const authOptions: AuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user, account }) {
-      if (user) token.id = user.id;
+      if (user) {
+        token.id = user.id;
+        if (isAdminEmail(user.email)) {
+          token.role = "admin";
+        } else if (user.role) {
+          token.role = user.role;
+        } else if (account?.provider && account.provider !== "credentials" && user.email) {
+          try {
+            await connectDB();
+            const dbUser = await User.findOne({
+              email: user.email.toLowerCase().trim(),
+            })
+              .select("role")
+              .lean<{ role?: UserRole } | null>();
+            token.role = dbUser?.role === "admin" ? "admin" : "user";
+          } catch {
+            token.role = "user";
+          }
+        } else {
+          token.role = "user";
+        }
+      } else if (isAdminEmail(token.email)) {
+        token.role = "admin";
+      } else if (!token.role) {
+        token.role = "user";
+      }
       if (account?.provider === "credentials" && user?.id) token.sub = user.id;
       return token;
     },
     async session({ session, token }) {
       if (session?.user) {
         session.user.id = (token.sub ?? token.id) as string;
+        session.user.role = token.role ?? "user";
       }
       return session;
     },

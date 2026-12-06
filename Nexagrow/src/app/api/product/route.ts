@@ -4,6 +4,7 @@ import cloudinary from "@/lib/cloudinary";
 import { Product } from "@/models/Product";
 import { isValidPricingUnit } from "@/lib/pricingUnits";
 import { DEFAULT_PRODUCTS } from "@/lib/defaultProducts";
+import { requireAdmin } from "@/lib/adminAuth";
 
 interface Pricing {
   quantity: number;
@@ -89,6 +90,9 @@ export async function GET(req: NextRequest) {
 // POST: Create a new product
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) return auth.response;
+
     const conn = await connectDB();
     if (!conn) {
       return NextResponse.json({ message: "Database connection unavailable" }, { status: 503 });
@@ -178,6 +182,9 @@ export async function POST(req: NextRequest) {
 // DELETE: Delete product by ID (using query parameter)
 export async function DELETE(req: NextRequest) {
   try {
+    const auth = await requireAdmin();
+    if (!auth.ok) return auth.response;
+
     const conn = await connectDB();
     if (!conn) {
       return NextResponse.json({ message: "Database connection unavailable" }, { status: 503 });
