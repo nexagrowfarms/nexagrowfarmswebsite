@@ -13,7 +13,7 @@ import { BRAND } from '@/lib/brand';
  */
 const Hero = () => {
   return (
-    <div className="relative w-full min-h-[90vh] sm:min-h-[650px] md:min-h-[720px] lg:min-h-[800px] overflow-hidden">
+    <div className="relative w-full min-h-[72vh] sm:min-h-[650px] md:min-h-[720px] lg:min-h-[800px] overflow-hidden">
       {/* Hero Section Background Image */}
       <div className="absolute inset-0 w-full h-full">
         {/* Mobile hero image - positioned lower so pouch and hand sit in lower half */}
@@ -21,7 +21,7 @@ const Hero = () => {
           src="/new_mobile.webp?v=2"
           alt={`${BRAND.name} Hero - Mobile`}
           fill
-          className="object-cover object-[center_72%] animate-fade-in md:hidden"
+          className="object-cover object-[center_65%] animate-fade-in md:hidden"
           priority
           quality={90}
           sizes="100vw"
@@ -48,7 +48,7 @@ const Hero = () => {
         </div>
       </div>
 
-      <div className="relative z-10 w-full mx-auto px-4 sm:px-6 md:px-8 lg:px-8 pt-8 sm:pt-12 md:pt-16 pb-6 sm:pb-10 md:pb-12 h-full min-h-[85vh] sm:min-h-[600px] md:min-h-[650px] lg:min-h-[700px] flex flex-col justify-start sm:justify-center" style={{ maxWidth: 'var(--content-max)', paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
+      <div className="relative z-10 w-full mx-auto px-4 sm:px-6 md:px-8 lg:px-8 pt-8 sm:pt-12 md:pt-16 pb-6 sm:pb-10 md:pb-12 h-full min-h-[68vh] sm:min-h-[600px] md:min-h-[650px] lg:min-h-[700px] flex flex-col justify-start sm:justify-center" style={{ maxWidth: 'var(--content-max)', paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-8 items-center h-full">
           {/* Left Side - Content - compact typography on mobile to avoid covering product pouch */}
           <div className="space-y-2 sm:space-y-5 md:space-y-6 lg:space-y-8 max-w-sm sm:max-w-none">
