@@ -31,8 +31,95 @@ export default function ChatBot() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const iconsRef = useRef<HTMLDivElement>(null);
+  const dragMovedRef = useRef(false);
+  const dragStartRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  } | null>(null);
+
+  const handleWidgetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const rect = iconsRef.current?.getBoundingClientRect();
+    const minX = rect ? offset.x - (rect.left - 8) : -1000;
+    const maxX = rect ? offset.x + (window.innerWidth - rect.right - 8) : 1000;
+    const minY = rect ? offset.y - (rect.top - 8) : -1000;
+    const maxY = rect ? offset.y + (window.innerHeight - rect.bottom - 8) : 1000;
+
+    dragMovedRef.current = false;
+    dragStartRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: offset.x,
+      origY: offset.y,
+      minX,
+      maxX,
+      minY,
+      maxY,
+    };
+    setIsDragging(true);
+  };
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!dragStartRef.current) return;
+      const dx = e.clientX - dragStartRef.current.startX;
+      const dy = e.clientY - dragStartRef.current.startY;
+      if (Math.hypot(dx, dy) > 5) {
+        dragMovedRef.current = true;
+      }
+      const nextX = Math.max(
+        dragStartRef.current.minX,
+        Math.min(dragStartRef.current.maxX, dragStartRef.current.origX + dx)
+      );
+      const nextY = Math.max(
+        dragStartRef.current.minY,
+        Math.min(dragStartRef.current.maxY, dragStartRef.current.origY + dy)
+      );
+      setOffset({ x: nextX, y: nextY });
+    };
+
+    const handlePointerUp = () => {
+      setIsDragging(false);
+      dragStartRef.current = null;
+      if (dragMovedRef.current) {
+        setTimeout(() => {
+          dragMovedRef.current = false;
+        }, 0);
+      }
+    };
+
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+
+    return () => {
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [isDragging]);
+
+  const handleWidgetClickCapture = (e: React.MouseEvent) => {
+    if (dragMovedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
 
   // First load: show typing then greeting in the floating bubble
   useEffect(() => {
@@ -98,14 +185,24 @@ export default function ChatBot() {
 
   return (
     <>
-      {/* Floating area: avatar + WhatsApp (left) + typing bubble */}
+      {/* Floating area: avatar + WhatsApp (left, draggable) + typing bubble */}
       {!isOpen && (
-        <div className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-end gap-0">
-          <div className="flex flex-col items-start gap-2 sm:gap-3">
+        <div
+          className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-end gap-0"
+          style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
+        >
+          <div
+            ref={iconsRef}
+            onPointerDown={handleWidgetPointerDown}
+            onClickCapture={handleWidgetClickCapture}
+            className="flex flex-col items-start gap-2 sm:gap-3 touch-none select-none cursor-grab active:cursor-grabbing"
+            title="Drag to move"
+          >
             <a
               href="https://wa.me/917310400944"
               target="_blank"
               rel="noopener noreferrer"
+              draggable={false}
               className="relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 md:w-[76px] md:h-[76px] rounded-full overflow-hidden shadow-xl ring-2 ring-black/10 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-2"
               aria-label="Chat on WhatsApp"
             >
@@ -113,7 +210,8 @@ export default function ChatBot() {
                 src="/whatsapp-icon.png"
                 alt="WhatsApp"
                 fill
-                className="object-cover"
+                draggable={false}
+                className="object-cover pointer-events-none"
                 sizes="(max-width: 768px) 56px, 76px"
               />
             </a>
@@ -129,7 +227,8 @@ export default function ChatBot() {
                 src="/farmer_chatbot_sticker.webp"
                 alt="Chat"
                 fill
-                className="object-cover"
+                draggable={false}
+                className="object-cover pointer-events-none"
                 sizes="(max-width: 768px) 64px, 84px"
                 unoptimized
               />
