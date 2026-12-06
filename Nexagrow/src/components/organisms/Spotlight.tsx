@@ -21,7 +21,7 @@ const SPOTLIGHT_ITEMS: SpotlightItem[] = [
     productName: 'Premium Moringa Powder',
     testimonial: "I've been having this moringa for two weeks, and it's the best organic one I've tried - natural taste, nutrient-rich. If you hit the gym, this is a must-have.",
     reviewer: 'Ajinkya R',
-    image: '/powder_packaging.webp',
+    image: '/powder.webp',
     blockColor: '#9E421E',
   },
   {

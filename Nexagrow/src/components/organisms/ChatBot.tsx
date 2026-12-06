@@ -23,19 +23,10 @@ function TypingDots({ className = 'text-white' }: { className?: string }) {
   );
 }
 
-export default function ChatBot() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [showGreetingBubble, setShowGreetingBubble] = useState(true);
-  const [bubbleTyping, setBubbleTyping] = useState(true);
-  const [bubbleDismissed, setBubbleDismissed] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
+function useDraggableWidget(onPositionChange?: (rect: DOMRect) => void) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const iconsRef = useRef<HTMLDivElement>(null);
+  const elRef = useRef<HTMLDivElement>(null);
   const dragMovedRef = useRef(false);
   const dragStartRef = useRef<{
     startX: number;
@@ -48,9 +39,9 @@ export default function ChatBot() {
     maxY: number;
   } | null>(null);
 
-  const handleWidgetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const rect = iconsRef.current?.getBoundingClientRect();
+    const rect = elRef.current?.getBoundingClientRect();
     const minX = rect ? offset.x - (rect.left - 8) : -1000;
     const maxX = rect ? offset.x + (window.innerWidth - rect.right - 8) : 1000;
     const minY = rect ? offset.y - (rect.top - 8) : -1000;
@@ -89,11 +80,17 @@ export default function ChatBot() {
         Math.min(dragStartRef.current.maxY, dragStartRef.current.origY + dy)
       );
       setOffset({ x: nextX, y: nextY });
+      if (elRef.current && onPositionChange) {
+        onPositionChange(elRef.current.getBoundingClientRect());
+      }
     };
 
     const handlePointerUp = () => {
       setIsDragging(false);
       dragStartRef.current = null;
+      if (elRef.current && onPositionChange) {
+        onPositionChange(elRef.current.getBoundingClientRect());
+      }
       if (dragMovedRef.current) {
         setTimeout(() => {
           dragMovedRef.current = false;
@@ -112,14 +109,37 @@ export default function ChatBot() {
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [isDragging]);
+  }, [isDragging, onPositionChange]);
 
-  const handleWidgetClickCapture = (e: React.MouseEvent) => {
+  const onClickCapture = (e: React.MouseEvent) => {
     if (dragMovedRef.current) {
       e.preventDefault();
       e.stopPropagation();
     }
   };
+
+  return { elRef, offset, onPointerDown, onClickCapture };
+}
+
+export default function ChatBot() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [showGreetingBubble, setShowGreetingBubble] = useState(true);
+  const [bubbleTyping, setBubbleTyping] = useState(true);
+  const [bubbleDismissed, setBubbleDismissed] = useState(false);
+  const [bubbleOnLeft, setBubbleOnLeft] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleChatPositionChange = React.useCallback((rect: DOMRect) => {
+    const centerX = rect.left + rect.width / 2;
+    setBubbleOnLeft(centerX >= window.innerWidth / 2);
+  }, []);
+
+  const whatsappDrag = useDraggableWidget();
+  const chatbotDrag = useDraggableWidget(handleChatPositionChange);
 
   // First load: show typing then greeting in the floating bubble
   useEffect(() => {
@@ -185,41 +205,52 @@ export default function ChatBot() {
 
   return (
     <>
-      {/* Floating area: avatar + WhatsApp (left, draggable) + typing bubble */}
+      {/* Independent draggable WhatsApp button */}
       {!isOpen && (
         <div
-          className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-end gap-0"
-          style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
+          ref={whatsappDrag.elRef}
+          onPointerDown={whatsappDrag.onPointerDown}
+          onClickCapture={whatsappDrag.onClickCapture}
+          className="fixed bottom-20 left-4 sm:bottom-24 sm:left-6 md:bottom-28 z-40 touch-none select-none cursor-grab active:cursor-grabbing"
+          style={{ transform: `translate3d(${whatsappDrag.offset.x}px, ${whatsappDrag.offset.y}px, 0)` }}
+          title="Drag to move"
+        >
+          <a
+            href="https://wa.me/917310400944"
+            target="_blank"
+            rel="noopener noreferrer"
+            draggable={false}
+            className="block relative w-12 h-12 sm:w-14 sm:h-14 md:w-[76px] md:h-[76px] rounded-full overflow-hidden shadow-xl ring-2 ring-black/10 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-2"
+            aria-label="Chat on WhatsApp"
+          >
+            <Image
+              src="/whatsapp-icon.png"
+              alt="WhatsApp"
+              fill
+              draggable={false}
+              className="object-cover pointer-events-none"
+              sizes="(max-width: 768px) 56px, 76px"
+            />
+          </a>
+        </div>
+      )}
+
+      {/* Independent draggable Chatbot avatar + adaptive greeting bubble */}
+      {!isOpen && (
+        <div
+          className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-end"
+          style={{ transform: `translate3d(${chatbotDrag.offset.x}px, ${chatbotDrag.offset.y}px, 0)` }}
         >
           <div
-            ref={iconsRef}
-            onPointerDown={handleWidgetPointerDown}
-            onClickCapture={handleWidgetClickCapture}
-            className="flex flex-col items-start gap-2 sm:gap-3 touch-none select-none cursor-grab active:cursor-grabbing"
+            ref={chatbotDrag.elRef}
+            onPointerDown={chatbotDrag.onPointerDown}
+            onClickCapture={chatbotDrag.onClickCapture}
+            className="relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             title="Drag to move"
           >
-            <a
-              href="https://wa.me/917310400944"
-              target="_blank"
-              rel="noopener noreferrer"
-              draggable={false}
-              className="relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 md:w-[76px] md:h-[76px] rounded-full overflow-hidden shadow-xl ring-2 ring-black/10 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-2"
-              aria-label="Chat on WhatsApp"
-            >
-              <Image
-                src="/whatsapp-icon.png"
-                alt="WhatsApp"
-                fill
-                draggable={false}
-                className="object-cover pointer-events-none"
-                sizes="(max-width: 768px) 56px, 76px"
-              />
-            </a>
-
-            {/* Avatar (single) */}
             <button
               onClick={openChat}
-              className="relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 md:w-[84px] md:h-[84px] rounded-full overflow-hidden border-2 border-white shadow-xl ring-2 ring-black/10 focus:outline-none focus:ring-2 focus:ring-offset-2 hover:ring-2 hover:ring-(--leaf-500) transition-all"
+              className="relative block w-14 h-14 sm:w-16 sm:h-16 md:w-[84px] md:h-[84px] rounded-full overflow-hidden border-2 border-white shadow-xl ring-2 ring-black/10 focus:outline-none focus:ring-2 focus:ring-offset-2 hover:ring-2 hover:ring-(--leaf-500) transition-all"
               style={{ borderColor: 'var(--leaf-200)' }}
               aria-label="Open chat"
             >
@@ -239,10 +270,12 @@ export default function ChatBot() {
             </button>
           </div>
 
-          {/* Greeting bubble: shows typing dots then greeting text */}
+          {/* Greeting bubble: flips to left when chatbot is on right half of screen */}
           {showFloatingBubble && (
             <div
-              className="relative ml-2 sm:ml-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-xl text-white max-w-[190px] sm:max-w-[260px] text-xs sm:text-sm"
+              className={`absolute bottom-1 sm:bottom-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-xl text-white w-max max-w-[190px] sm:max-w-[260px] text-xs sm:text-sm ${
+                bubbleOnLeft ? 'right-full mr-2 sm:mr-3' : 'left-full ml-2 sm:ml-3'
+              }`}
               style={{ background: '#1a1a1a' }}
               role="button"
               tabIndex={0}
@@ -262,7 +295,9 @@ export default function ChatBot() {
                 {bubbleTyping ? <TypingDots /> : GREETING_TEXT}
               </div>
               <div
-                className="absolute -left-2 bottom-3 sm:bottom-5 w-3.5 h-3.5 sm:w-4 sm:h-4 rotate-45"
+                className={`absolute bottom-3 sm:bottom-5 w-3.5 h-3.5 sm:w-4 sm:h-4 rotate-45 ${
+                  bubbleOnLeft ? '-right-2' : '-left-2'
+                }`}
                 style={{ background: '#1a1a1a' }}
                 aria-hidden
               />
