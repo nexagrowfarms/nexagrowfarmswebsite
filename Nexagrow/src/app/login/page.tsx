@@ -117,7 +117,7 @@ export default function LoginPage() {
                   Password
                 </label>
                 <Link
-                  href="/contact"
+                  href="/forgot-password"
                   className="text-sm hover:underline"
                   style={{ color: 'var(--leaf-600)' }}
                 >

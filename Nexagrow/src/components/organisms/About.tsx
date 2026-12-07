@@ -64,10 +64,8 @@ const About = () => {
           <p className="text-lg text-gray-600">Farms, community, and the journey from soil to you</p>
         </div>
         <AgricultureCollage compact fullWidth title="" images={[
-          { src: "/world-pictures-2.webp", alt: "Wooden spoon of moringa powder on fresh leaves" },
-          { src: "/world-pictures-3.webp", alt: "Fresh moringa leaves collected after harvest" },
-          { src: "/world-pictures-4.webp", alt: "Dried moringa leaves ready for processing" },
-          { src: "/world-pictures-1.webp", alt: "Moringa powder on a wooden spoon with fresh leaves" },
+          { src: "/powder.webp", alt: "Organic moringa powder" },
+          { src: "/leaf1.webp", alt: "Fresh moringa leaves from our farms" },
         ]} />
       </div>
 

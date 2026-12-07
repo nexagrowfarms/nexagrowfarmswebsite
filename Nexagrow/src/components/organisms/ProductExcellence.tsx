@@ -60,7 +60,7 @@ export default function ProductExcellence() {
           <div className="relative w-full lg:col-span-7 flex justify-center items-center order-1">
             <div className="relative w-full max-w-[620px] lg:max-w-none flex items-center justify-center">
               <Image
-                src="/Product_lineup.png"
+                src="/product_lineup.webp"
                 alt={`${BRAND.name} Product Lineup`}
                 width={1536}
                 height={1024}

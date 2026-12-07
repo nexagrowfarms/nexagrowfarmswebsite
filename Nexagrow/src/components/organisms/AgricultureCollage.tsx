@@ -5,10 +5,10 @@ import Image from "next/image";
 
 /** From Our Farms: hero image + supporting farm tiles. */
 const COLLAGE_IMAGES = [
-  { src: "/farms-field.png", alt: "Moringa saplings in our farm field" },
-  { src: "/farms-leaves-closeup.png", alt: "Fresh moringa leaves from our farms" },
-  { src: "/farms-moringa-tree.png", alt: "Healthy moringa tree at our farm" },
-  { src: "/farms-harvest-hands.png", alt: "Hands harvesting fresh moringa leaves on our farm" },
+  { src: "/farm22.webp", alt: "Moringa cultivation at our farm" },
+  { src: "/tree5.webp", alt: "Healthy moringa tree at our farm" },
+  { src: "/tree7.webp", alt: "Moringa trees growing in our farm field" },
+  { src: "/farm1.webp", alt: "Lush green moringa farm in Kanewra" },
 ];
 
 /**
@@ -63,7 +63,7 @@ export default function AgricultureCollage({
               )}
             </div>
           )}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
+          <div className={`grid gap-3 sm:gap-4 md:gap-5 ${images.length === 2 ? 'grid-cols-2 max-w-4xl mx-auto' : 'grid-cols-2 sm:grid-cols-4'}`}>
             {images.map((item, i) => (
               <div key={i} className="relative overflow-hidden rounded-2xl shadow-md hover:shadow-lg transition-shadow aspect-square min-h-[120px] sm:min-h-[140px]">
                 <Image src={item.src} alt={item.alt} fill className="object-cover object-center" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" />

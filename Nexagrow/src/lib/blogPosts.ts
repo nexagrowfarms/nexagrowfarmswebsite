@@ -26,7 +26,7 @@ export const blogPosts: BlogPost[] = [
     date: 'Jan 15, 2026',
     readTime: '8 min',
     category: 'Our Story',
-    image: '/farm.jpg',
+    image: '/farm22.webp',
     blocks: [
       {
         type: 'paragraph',
@@ -255,7 +255,7 @@ export const blogPosts: BlogPost[] = [
     date: 'Feb 20, 2026',
     readTime: '10 min',
     category: 'Impact',
-    image: '/farms-moringa-tree.png',
+    image: '/tree5.webp',
     blocks: [
       {
         type: 'paragraph',

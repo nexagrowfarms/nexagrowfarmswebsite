@@ -5,11 +5,13 @@ export type UserRole = 'user' | 'admin';
 export interface IUser {
   _id?: mongoose.Types.ObjectId;
   email: string;
-  password?: string; // hashed; only for credentials provider
+  password?: string; // hashed; set for credentials or after password reset
   name?: string | null;
   image?: string | null;
   provider: 'credentials' | 'google' | 'yahoo';
   role?: UserRole;
+  resetPasswordTokenHash?: string | null;
+  resetPasswordExpires?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -41,6 +43,8 @@ const userSchema = new mongoose.Schema<IUser>(
       enum: ['user', 'admin'],
       default: 'user',
     },
+    resetPasswordTokenHash: { type: String, default: null },
+    resetPasswordExpires: { type: Date, default: null },
   },
   { timestamps: true }
 );

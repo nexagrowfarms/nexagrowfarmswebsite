@@ -140,7 +140,6 @@ export const authOptions: AuthOptions = {
           await connectDB();
           const user = await User.findOne({
             email: credentials.email.toLowerCase().trim(),
-            provider: "credentials",
           }).lean<IUser | null>();
           if (!user) {
             console.log("[Auth] No user found for email");
@@ -173,6 +172,33 @@ export const authOptions: AuthOptions = {
     }),
   ],
   callbacks: {
+    async signIn({ user, account, profile }) {
+      if (account?.provider === "google" || account?.provider === "yahoo") {
+        const emailVerified = (profile as { email_verified?: boolean } | undefined)?.email_verified;
+        if (emailVerified === false) {
+          return false;
+        }
+        if (user?.email) {
+          try {
+            await connectDB();
+            const normalizedEmail = user.email.toLowerCase().trim();
+            const existing = await User.findOne({ email: normalizedEmail }).lean<IUser | null>();
+            if (!existing) {
+              await User.create({
+                email: normalizedEmail,
+                name: user.name ?? null,
+                image: user.image ?? null,
+                provider: account.provider,
+                role: isAdminEmail(normalizedEmail) ? "admin" : "user",
+              });
+            }
+          } catch (err) {
+            console.error("[Auth] Failed to persist OAuth user", err);
+          }
+        }
+      }
+      return true;
+    },
     async jwt({ token, user, account }) {
       if (user) {
         token.id = user.id;
