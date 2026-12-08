@@ -211,7 +211,7 @@ export default function ChatBot() {
           ref={whatsappDrag.elRef}
           onPointerDown={whatsappDrag.onPointerDown}
           onClickCapture={whatsappDrag.onClickCapture}
-          className="fixed bottom-20 left-4 sm:bottom-24 sm:left-6 md:bottom-28 z-40 touch-none select-none cursor-grab active:cursor-grabbing"
+          className="fixed bottom-[66px] left-4 sm:bottom-[82px] sm:left-6 md:bottom-[99px] z-40 touch-none select-none cursor-grab active:cursor-grabbing"
           style={{ transform: `translate3d(${whatsappDrag.offset.x}px, ${whatsappDrag.offset.y}px, 0)` }}
           title="Drag to move"
         >
@@ -220,7 +220,7 @@ export default function ChatBot() {
             target="_blank"
             rel="noopener noreferrer"
             draggable={false}
-            className="block relative w-12 h-12 sm:w-14 sm:h-14 md:w-[76px] md:h-[76px] rounded-full overflow-hidden shadow-xl ring-2 ring-black/10 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-2"
+            className="block relative w-9 h-9 sm:w-[42px] sm:h-[42px] md:w-[57px] md:h-[57px] rounded-full overflow-hidden shadow-xl ring-2 ring-black/10 hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-2"
             aria-label="Chat on WhatsApp"
           >
             <Image
@@ -229,7 +229,7 @@ export default function ChatBot() {
               fill
               draggable={false}
               className="object-cover pointer-events-none"
-              sizes="(max-width: 768px) 56px, 76px"
+              sizes="(max-width: 768px) 42px, 57px"
             />
           </a>
         </div>
@@ -250,7 +250,7 @@ export default function ChatBot() {
           >
             <button
               onClick={openChat}
-              className="relative block w-14 h-14 sm:w-16 sm:h-16 md:w-[84px] md:h-[84px] rounded-full overflow-hidden border-2 border-white shadow-xl ring-2 ring-black/10 focus:outline-none focus:ring-2 focus:ring-offset-2 hover:ring-2 hover:ring-(--leaf-500) transition-all"
+              className="relative block w-[42px] h-[42px] sm:w-12 sm:h-12 md:w-[63px] md:h-[63px] rounded-full overflow-hidden border-2 border-white shadow-xl ring-2 ring-black/10 focus:outline-none focus:ring-2 focus:ring-offset-2 hover:ring-2 hover:ring-(--leaf-500) transition-all"
               style={{ borderColor: 'var(--leaf-200)' }}
               aria-label="Open chat"
             >
@@ -260,7 +260,7 @@ export default function ChatBot() {
                 fill
                 draggable={false}
                 className="object-cover pointer-events-none"
-                sizes="(max-width: 768px) 64px, 84px"
+                sizes="(max-width: 768px) 48px, 63px"
                 unoptimized
               />
               <span

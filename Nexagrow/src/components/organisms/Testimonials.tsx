@@ -54,7 +54,7 @@ const INITIAL_TESTIMONIALS: Testimonial[] = [
   {
     id: 4,
     name: "Vikram Singh",
-    role: "Organic Farmer",
+    role: "Biologist",
     rating: 5,
     initials: "VS",
     image: avatar("1472099645785-5658abf4ff4e"),
