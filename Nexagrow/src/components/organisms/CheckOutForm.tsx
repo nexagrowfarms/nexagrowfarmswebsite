@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { CartItem } from '@/hooks/useCart';
 
@@ -90,6 +90,16 @@ export default function CheckoutForm({
     pincode: '',
     landmark: ''
   });
+
+  const [onlineMode, setOnlineMode] = useState<'live' | 'test' | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/razorpay/create-order', { signal: controller.signal, cache: 'no-store' })
+      .then(response => response.json())
+      .then(({ mode }) => setOnlineMode(mode === 'test' || mode === 'live' ? mode : null))
+      .catch(() => { if (!controller.signal.aborted) setOnlineMode(null); });
+    return () => controller.abort();
+  }, []);
 
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'razorpay' | ''>('');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
@@ -548,28 +558,33 @@ export default function CheckoutForm({
                 </div>
               </label>
 
-              {/* Razorpay / Online Payment */}
-              <label className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${
-                paymentMethod === 'razorpay' 
-                  ? 'border-blue-500 bg-blue-50' 
-                  : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-              }`}>
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="razorpay"
-                  checked={paymentMethod === 'razorpay'}
-                  onChange={() => handlePaymentMethodChange('razorpay')}
-                  className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
-                />
-                <div className="ml-3">
-                  <div className="font-medium text-gray-800">Pay with Razorpay</div>
-                  <div className="text-sm text-gray-600">Card, UPI, Netbanking, Wallet</div>
-                </div>
-                <div className="ml-auto">
-                  <span className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">Instant</span>
-                </div>
-              </label>
+              {!onlineMode ? (
+                <p role="status" className="text-sm text-gray-600">
+                  {onlineMode === undefined ? 'Checking online payment availability…' : 'Online payment is currently unavailable.'}
+                </p>
+              ) : (
+                <label className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                  paymentMethod === 'razorpay'
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                }`}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="razorpay"
+                    checked={paymentMethod === 'razorpay'}
+                    onChange={() => handlePaymentMethodChange('razorpay')}
+                    className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
+                  />
+                  <div className="ml-3">
+                    <div className="font-medium text-gray-800">Pay with Razorpay</div>
+                    <div className="text-sm text-gray-600">Card, UPI, Netbanking, Wallet</div>
+                  </div>
+                  <div className="ml-auto">
+                    <span className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{onlineMode === 'test' ? 'Test mode' : 'Instant'}</span>
+                  </div>
+                </label>
+              )}
             </div>
 
             {!paymentMethod && (

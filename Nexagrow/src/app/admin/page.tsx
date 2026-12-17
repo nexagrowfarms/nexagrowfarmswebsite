@@ -1,5 +1,6 @@
 "use client";
 
+import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -160,7 +161,11 @@ export default function AdminPanel() {
 
   const handleSubmitProduct = async () => {
     try {
-      const validPricing = product.pricing.filter(p => p.quantity > 0 && p.price > 0);
+      const validPricing = product.pricing;
+      if (!validGst(product.gstPercentage ?? 18) || validPricing.some(p => !validPrice(p.price) || p.quantity <= 0)) {
+        alert('Check the GST rate (0–100%) and each pack price. Use at most two decimal places.');
+        return;
+      }
       
       if (validPricing.length === 0) {
         alert("Please add at least one valid pricing option with quantity and price greater than 0");
@@ -177,9 +182,7 @@ export default function AdminPanel() {
         pricing: validPricing
       };
 
-      if (product.gstPercentage !== undefined && product.gstPercentage >= 0 && product.gstPercentage <= 100) {
-        payload.gstPercentage = product.gstPercentage;
-      }
+      payload.gstPercentage = product.gstPercentage ?? 18;
 
       if (product.imageBase64?.startsWith("data:image")) {
         payload.imageBase64 = product.imageBase64;

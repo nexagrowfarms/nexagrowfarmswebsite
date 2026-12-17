@@ -1,3 +1,4 @@
+import { checkoutCredentials } from '@/lib/razorpayConfig';
 import { matchesQuote } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
@@ -7,6 +8,11 @@ import { connectDB } from '@/lib/db';
 import { Order, OrderStatus, PaymentMethod, PaymentStatus } from '@/models/Order';
 import { generateOrderId, quoteOrderFromCatalogue, RequestedCartItem } from '@/lib/orderPricing';
 
+export async function GET() {
+  return NextResponse.json({ mode: checkoutCredentials()?.mode ?? null },
+    { headers: { 'Cache-Control': 'no-store' } });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -14,6 +20,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const credentials = checkoutCredentials();
+    if (!credentials) {
+      return NextResponse.json({ error: 'Online payment unavailable. Choose cash on delivery.' }, { status: 503 });
+    }
     const body = await request.json();
     const {
       cartItems,
@@ -61,16 +71,10 @@ export async function POST(request: NextRequest) {
     if (!matchesQuote(quote, body.totals)) {
       return NextResponse.json({ error: 'Quote changed. Refresh your cart and confirm the new total.' }, { status: 409 });
     }
-    const keyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID)?.trim();
-    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
-    if (!keyId || !keySecret) {
-      return NextResponse.json({ error: 'Razorpay credentials not configured' }, { status: 500 });
-    }
-
-    const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const { key_id, key_secret } = credentials;
+    const razorpay = new Razorpay({ key_id, key_secret });
     const orderId = generateOrderId();
-    const shortId = String(session.user.id).slice(-8);
-    const receipt = `rec_${Date.now().toString(36)}_${shortId}`.slice(0, 40);
+    const receipt = orderId;
 
     const rzpOrder = await razorpay.orders.create({
       amount: quote.amountInPaise,
@@ -109,6 +113,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({
+      keyId: key_id,
       orderId: rzpOrder.id,
       amount: quote.amountInPaise,
       currency: rzpOrder.currency,

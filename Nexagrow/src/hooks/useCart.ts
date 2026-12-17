@@ -1,4 +1,4 @@
-import { checkoutTotals } from '@/lib/checkoutTotals';
+import { cartTotals } from '@/lib/checkoutTotals';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { PricingUnit } from '@/lib/pricingUnits';
@@ -174,37 +174,10 @@ export const useCart = () => {
     },
   });
 
-  // Calculate totals: product-specific GST + 18% GST on delivery fee
-  const calculateTotals = () => {
-    const items = cartData?.items || [];
-    
-    if (items.length === 0) {
-      return { subtotal: 0, shippingCost: 59, tax: 0, productTax: 0, deliveryGst: 0, totalAmount: 59 };
-    }
-    
-    const subtotal = items.reduce((total: number, item: CartItem) => {
-      const itemPrice = item.selectedPricing?.price || item.product.price || 0;
-      return total + (itemPrice * item.quantity);
-    }, 0);
-    
-    // Delivery fee: ₹59 if subtotal < ₹1000, else FREE
-
-    
-    // Product-specific GST: each item taxed at its gstPercentage (default 18%)
-    const productTax = items.reduce((total: number, item: CartItem) => {
-      const itemPrice = item.selectedPricing?.price || item.product.price || 0;
-      const itemTotal = itemPrice * item.quantity;
-      const gstRate = (item.product.gstPercentage ?? 18) / 100;
-      return total + Math.round(itemTotal * gstRate);
-    }, 0);
-    
-    return checkoutTotals(subtotal, productTax);
-  };
-
   return {
     // Data
     cartItems: cartData?.items || [],
-    totals: calculateTotals(),
+    totals: cartTotals(cartData?.items ?? []),
     
     // States
     isLoading: isLoading || isFetching,

@@ -1,3 +1,4 @@
+import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
@@ -69,6 +70,9 @@ export async function POST(req: NextRequest) {
   
     const body = await req.json();
     const { name, description, type = "latest", imageBase64, pricing, gstPercentage } = body;
+    if (gstPercentage !== undefined && !validGst(gstPercentage)) {
+      return NextResponse.json({ message: 'Invalid GST rate' }, { status: 400 });
+    }
 
     // Validate required fields
     if (!name || !description) {
@@ -82,11 +86,11 @@ export async function POST(req: NextRequest) {
 
     // Validate each pricing option
     for (const price of pricing) {
-      if (!price.quantity || price.quantity <= 0) {
+      if (!Number.isFinite(price?.quantity) || price.quantity <= 0) {
         return NextResponse.json({ message: "All pricing options must have a valid quantity greater than 0" }, { status: 400 });
       }
-      if (!price.price || price.price <= 0) {
-        return NextResponse.json({ message: "All pricing options must have a valid price greater than 0" }, { status: 400 });
+      if (!validPrice(price.price)) {
+        return NextResponse.json({ message: "Enter a positive base price with at most two decimal places" }, { status: 400 });
       }
       if (!isValidPricingUnit(price.unit)) {
         return NextResponse.json({ message: "Invalid pricing unit" }, { status: 400 });
@@ -127,7 +131,7 @@ export async function POST(req: NextRequest) {
         return row;
       })
     };
-    if (gstPercentage !== undefined && typeof gstPercentage === 'number' && gstPercentage >= 0 && gstPercentage <= 100) {
+    if (gstPercentage !== undefined) {
       productData.gstPercentage = gstPercentage;
     }
     // Ensure product name is not duplicate

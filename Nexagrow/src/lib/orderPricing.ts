@@ -1,4 +1,4 @@
-import { checkoutTotals } from './checkoutTotals';
+import { checkoutTotals, priceLine, validPrice, validGst } from './checkoutTotals';
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import { Product } from '@/models/Product';
@@ -53,12 +53,12 @@ export async function quoteOrderFromCatalogue(
   }
 
   const orderItems: ServerOrderItem[] = [];
-  let subtotal = 0;
+  let subtotalPaise = 0;
   let productTax = 0;
 
   for (const item of requestedItems) {
-    const rawId = item.productId || item.product?._id;
-    if (!rawId || !mongoose.Types.ObjectId.isValid(String(rawId))) {
+    const rawId = item?.productId || item?.product?._id;
+    if (typeof rawId !== 'string' || !mongoose.Types.ObjectId.isValid(rawId)) {
       return { ok: false, error: 'Invalid or unavailable product in cart', status: 400 };
     }
 
@@ -118,17 +118,17 @@ export async function quoteOrderFromCatalogue(
       };
     }
 
-    if (!matchedPricing || matchedPricing.price <= 0) {
+    if (!matchedPricing || !validPrice(matchedPricing.price) || !validGst(product.gstPercentage ?? 18)) {
       return { ok: false, error: `No valid pricing found for ${product.name}`, status: 400 };
     }
 
     if (item.selectedPricing && item.selectedPricing.price !== matchedPricing.price) {
       return { ok: false, error: 'Price changed. Refresh your cart and review before ordering.', status: 409 };
     }
-    const itemTotal = Math.round(matchedPricing.price * 100) * quantity / 100;
-    const gstRate = (typeof product.gstPercentage === 'number' ? product.gstPercentage : 18) / 100;
-    productTax += Math.round(itemTotal * gstRate);
-    subtotal += itemTotal;
+    const line = priceLine(matchedPricing.price, quantity, product.gstPercentage ?? 18);
+    if (!Number.isSafeInteger(line.paise)) return { ok: false, error: 'Invalid pack total', status: 400 };
+    productTax += line.gst;
+    subtotalPaise += line.paise;
 
     orderItems.push({
       productId: product._id,
@@ -136,11 +136,11 @@ export async function quoteOrderFromCatalogue(
       productImage: product.image || '',
       quantity,
       selectedPricing: matchedPricing,
-      itemTotal,
+      itemTotal: line.paise / 100,
     });
   }
 
-  const totals = checkoutTotals(subtotal, productTax);
+  const totals = checkoutTotals(subtotalPaise / 100, productTax);
   if (!Number.isSafeInteger(totals.amountInPaise) || totals.amountInPaise < 100) {
     return { ok: false, error: 'Invalid order total', status: 400 };
   }

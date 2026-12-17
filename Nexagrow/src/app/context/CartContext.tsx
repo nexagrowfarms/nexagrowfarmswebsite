@@ -18,6 +18,7 @@ export interface Product {
   name: string;
   price: number;
   originalPrice?: number;
+  gstPercentage?: number;
   image?: string;
   size?: string;
   type?: string;

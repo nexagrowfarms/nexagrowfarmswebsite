@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/db";
 // import User, { IUser } from "../models/User";
 import User, { IUser, UserRole } from "./User";
 
+import { createHash } from 'node:crypto';
 import bcrypt from "bcryptjs";
 
 import { staffKey, verifyStaffCode } from './staffMfa';
@@ -34,6 +35,7 @@ declare module "next-auth/jwt" {
     staffId?: string;
     needsMfa?: boolean;
     mfaUntil?: number;
+    mfaKeyId?: string;
     id?: string;
     role?: UserRole;
   }
@@ -192,6 +194,7 @@ export const authOptions: AuthOptions = {
         token.id = user.id;
         token.sub = user.id;
         delete token.mfaUntil;
+        delete token.mfaKeyId;
         delete token.staffId;
       }
       const email = (user?.email ?? token.email)?.toLowerCase().trim();
@@ -207,13 +210,18 @@ export const authOptions: AuthOptions = {
         }
         const key = staffKey(id);
         if (token.staffId !== id || !key) throw new Error();
+        // Rotating a staff key must invalidate challenges completed with the previous key.
+        const keyId = createHash('sha256').update(key).digest('hex');
+        if (token.mfaKeyId !== keyId) delete token.mfaUntil;
         if (trigger === 'update' && await verifyStaffCode(id, key, session?.code)) {
+          token.mfaKeyId = keyId;
           token.mfaUntil = Date.now() + 8 * 3600000;
         }
         if ((token.mfaUntil ?? 0) > Date.now()) token.role = 'admin';
         else token.needsMfa = true;
       } catch {
         delete token.mfaUntil;
+        delete token.mfaKeyId;
         delete token.staffId;
       }
       return token;

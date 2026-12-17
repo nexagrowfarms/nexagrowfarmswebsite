@@ -69,13 +69,7 @@ export default function RazorpayPayment({
     }
   }, []);
 
-  const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-
   const initiatePayment = useCallback(async () => {
-    if (!razorpayKey) {
-      setError('Razorpay is not configured');
-      return;
-    }
     if (!window.Razorpay) {
       setError('Payment gateway is still loading. Please try again.');
       return;
@@ -104,13 +98,13 @@ export default function RazorpayPayment({
       if (createRes.status === 401) return window.location.assign('/login?callbackUrl=%2Fcheckout');
       if (!createRes.ok) throw new Error(createData.error || 'Failed to create order');
 
-      const { orderId, amount: serverAmountPaise, currency: serverCurrency } = createData;
+      const { keyId, orderId, amount: serverAmountPaise, currency: serverCurrency } = createData;
 
-      if (serverCurrency !== 'INR' || serverAmountPaise !== Math.round(totals.totalAmount * 100)) {
+      if (!keyId || !orderId || serverCurrency !== 'INR' || serverAmountPaise !== Math.round(totals.totalAmount * 100)) {
         throw new Error('Quote changed. Refresh your cart and confirm the new total.');
       }
       const options = {
-        key: razorpayKey,
+        key: keyId,
         amount: serverAmountPaise,
         currency: serverCurrency || 'INR',
         name: BRAND.paymentName,
@@ -169,7 +163,7 @@ export default function RazorpayPayment({
       setError(err instanceof Error ? err.message : 'Failed to initiate payment');
       setStatus('error');
     }
-  }, [razorpayKey, totals, userEmail, shippingAddress, cartItems, onPaymentSuccess]);
+  }, [totals, userEmail, shippingAddress, cartItems, onPaymentSuccess]);
 
   return (
     <>

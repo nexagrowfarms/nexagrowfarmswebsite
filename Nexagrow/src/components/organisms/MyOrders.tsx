@@ -100,14 +100,8 @@ export default function MyOrders(): React.JSX.Element {
     paid: { color: 'bg-green-100 text-green-800', text: 'Paid' }
   };
 
-  // Function to calculate shipping cost based on subtotal
-  const calculateShippingCost = (subtotal: number): number => {
-    return subtotal >= 1000 ? 0 : 59;
-  };
-
   const fetchOrders = useCallback(async (): Promise<void> => {
     if (!session?.user) {
-      console.log('No user found in session:', session);
       return;
     }
 
@@ -121,18 +115,13 @@ export default function MyOrders(): React.JSX.Element {
         params.set('status', statusFilter);
       }
 
-      console.log('Fetching orders with params:', params.toString());
-
       const response = await fetch(`/api/orders?${params}`);
       const data: OrdersResponse = await response.json();
-
-      console.log('Orders API response:', data);
 
       if (data.success) {
         setOrders(data.orders);
         setTotalPages(data.pagination.totalPages);
       } else {
-        console.error('Failed to fetch orders:', data);
         if (response.status === 401) {
           setAlertMessage('Please sign in again to view your orders.');
           setShowAlertModal(true);
@@ -147,7 +136,6 @@ export default function MyOrders(): React.JSX.Element {
 
   useEffect(() => {
     if (status === 'authenticated' && session?.user) {
-      console.log('User authenticated, fetching orders for user:', session.user.email);
       fetchOrders();
     } else if (status === 'authenticated' && !session?.user) {
       console.error('User authenticated but no user found in session');
@@ -550,15 +538,10 @@ export default function MyOrders(): React.JSX.Element {
                     </div>
                     <div className="flex justify-between">
                       <span>Shipping:</span>
-                      <span className={calculateShippingCost(selectedOrder.subtotal) === 0 ? 'text-green-600' : ''}>
-                        {calculateShippingCost(selectedOrder.subtotal) === 0 ? 'FREE' : `₹${calculateShippingCost(selectedOrder.subtotal)}`}
+                      <span className={selectedOrder.shippingCost === 0 ? 'text-green-600' : ''}>
+                        {selectedOrder.shippingCost === 0 ? 'FREE' : `₹${selectedOrder.shippingCost}`}
                       </span>
                     </div>
-                    {calculateShippingCost(selectedOrder.subtotal) === 0 && (
-                      <div className="text-xs" style={{ color: 'var(--leaf-600)' }}>
-                        You saved ₹59 on shipping!
-                      </div>
-                    )}
                     <div className="flex justify-between">
                       <span>Tax (GST):</span>
                       <span>₹{selectedOrder.tax}</span>

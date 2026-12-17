@@ -158,7 +158,7 @@ export default function AddProducts({
               placeholder="e.g. 0, 5, 12, 18"
               className="border border-gray-300 p-3 w-full rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
-            <p className="text-xs text-gray-500 mt-1">Applicable GST rate for this product (e.g. 0, 5, 12, 18). Default: 18%</p>
+            <p className="text-xs text-gray-500 mt-1">Enter the applicable rate. Checkout adds GST to each pack’s base price.</p>
           </div>
 
           <div>
@@ -270,7 +270,7 @@ export default function AddProducts({
 
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">
-                    Price (₹)
+                    Base price before GST (₹)
                   </label>
                   <input
                     type="number"
@@ -288,7 +288,7 @@ export default function AddProducts({
               <div className="text-sm text-gray-600 bg-gray-50 p-2 rounded">
                 {pricing.quantity > 0 && pricing.price > 0 ? (
                   <span>
-                    <strong>Preview:</strong> {formatPricingDisplayLabel(pricing, product.name)} — ₹{pricing.price}
+                    <strong>Before GST</strong> {formatPricingDisplayLabel(pricing, product.name)} — ₹{pricing.price}
                     {['gm', 'kg', 'ml', 'mg', 'l'].includes(pricing.unit) ? (
                       <span className="ml-2 text-gray-500">
                         (₹{(pricing.price / pricing.quantity).toFixed(2)} per {pricing.unit})

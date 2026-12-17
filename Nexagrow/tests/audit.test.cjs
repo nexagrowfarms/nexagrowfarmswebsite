@@ -6,6 +6,8 @@ const { resolve, dirname } = require('node:path');
 const ts = require('typescript');
 
 // Load the real route handlers with isolated dependencies. Never load .env or connect to Atlas.
+Object.assign(process.env, { VERCEL_ENV: 'preview', RAZORPAY_KEY_ID: 'rzp_test_fixture',
+  RAZORPAY_KEY_SECRET: 'mock', RAZORPAY_WEBHOOK_SECRET: 'hook' });
 const root = resolve(__dirname, '../src');
 const session = { user: { id: 'customer' } };
 const mocks = {
@@ -39,7 +41,6 @@ const sign = (key, text) => crypto.createHmac('sha256', key).update(text).digest
 test('signed callbacks and webhook share an atomic capture transition', async () => {
   assert.ok(Order.schema.indexes().some(([key, opts]) => key.razorpayPaymentId && opts.unique && opts.sparse));
   const payment = { id: 'pay_1', order_id: 'order_1', currency: 'INR', amount: 38400, status: 'authorized' };
-  Object.assign(process.env, { RAZORPAY_KEY_ID: 'mock', RAZORPAY_KEY_SECRET: 'mock', RAZORPAY_WEBHOOK_SECRET: 'hook' });
   mocks.razorpay = class { payments = {
     fetch: async () => payment,
     fetchMultipleRefund: async () => ({ items: [{ status: 'processed', payment_id: 'pay_1',
@@ -220,7 +221,7 @@ test('chat masks contact details and shares a rate bucket across handlers', asyn
   assert.equal(keys.size, 1);
 });
 
-test('OAuth proof, provider binding, MFA challenge and token revocation', async () => {
+test('OAuth proof, provider binding, MFA challenge and token revocation', async t => {
   const { authOptions: { callbacks } } = load('./lib/auth');
   const User = load('@/lib/User').default;
   const user = { id: 'subject', email: 'staff@example.org' };
@@ -236,14 +237,36 @@ test('OAuth proof, provider binding, MFA challenge and token revocation', async 
   assert.equal(await callbacks.signIn({ user, account: { ...account, provider: 'yahoo' }, profile }), false);
   assert.equal(await callbacks.signIn({ user, account: { ...account, providerAccountId: 'other' }, profile }), false);
   assert.equal(await callbacks.signIn({ user, account, profile }), true);
-  process.env.ADMIN_TOTP_KEYS = JSON.stringify({ staff: 'A'.repeat(32) });
+  // RFC 6238 SHA-1 test key, time 59 seconds, truncated to six digits.
+  let now = 59000;
+  t.mock.method(Date, 'now', () => now);
+  process.env.ADMIN_TOTP_KEYS = JSON.stringify({ staff: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' });
+  let lastStep = -1;
+  User.updateOne = async (query, update) => {
+    if (update.$set.lastAttempt) return { modifiedCount: 1 };
+    if (lastStep >= query.$or[1].lastStep.$lt) return { modifiedCount: 0 };
+    lastStep = update.$set.lastStep;
+    return { modifiedCount: 1 };
+  };
   const token = await callbacks.jwt({ token: { email: user.email }, user, account });
   assert.equal(token.role, 'user');
   assert.equal(token.needsMfa, true);
   const spoof = await callbacks.jwt({ token, trigger: 'update', session: { role: 'admin', mfaUntil: Infinity } });
   assert.equal(spoof.role, 'user');
-  token.mfaUntil = Date.now() + 60000;
-  assert.equal((await callbacks.jwt({ token })).role, 'admin');
+  const update = (token, code) => callbacks.jwt({ token, trigger: 'update', session: { code } });
+  assert.equal((await update(token, '000000')).role, 'user');
+  const secondSession = { ...token };
+  assert.equal((await update(token, '287082')).role, 'admin');
+  assert.equal((await update(secondSession, '287082')).role, 'user');
+  const active = await callbacks.session({ session: { user: {} }, token });
+  assert.equal(active.user.role, 'admin');
+  assert.equal(active.user.needsMfa, false);
+  assert.equal(active.user.mfaKeyId, undefined);
+  now += 8 * 3600000;
+  assert.equal((await callbacks.jwt({ token: { ...token } })).role, 'user');
+  now = 59000;
+  process.env.ADMIN_TOTP_KEYS = JSON.stringify({ staff: 'A'.repeat(32) });
+  assert.equal((await callbacks.jwt({ token: { ...token } })).role, 'user');
   row.role = 'user';
   assert.equal((await callbacks.jwt({ token })).role, 'user');
   assert.equal(token.mfaUntil, undefined);
@@ -277,4 +300,125 @@ test('COD and online checkout use the same quote and reject stale totals before 
   assert.equal(stored[1].totalAmount * 100, providerOrder.amount);
   assert.equal(stored[0].paymentStatus, 'pending');
   assert.equal(stored[1].orderStatus, 'pending');
+});
+
+test('online checkout rejects live preview keys, missing webhook keys and secret reuse', async () => {
+  const route = load('@/app/api/razorpay/create-order/route');
+  const mode = async () => (await (await route.GET()).json()).mode;
+  try {
+    process.env.RAZORPAY_KEY_ID = 'rzp_live_fixture';
+    assert.equal(await mode(), null);
+    assert.equal((await route.POST(request({}))).status, 503);
+    process.env.VERCEL_ENV = 'production';
+    assert.equal(await mode(), 'live');
+    process.env.RAZORPAY_KEY_ID = 'rzp_test_fixture';
+    assert.equal(await mode(), null);
+    process.env.VERCEL_ENV = 'preview';
+    delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    assert.equal(await mode(), null);
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'mock';
+    assert.equal(await mode(), null);
+  } finally {
+    Object.assign(process.env, { VERCEL_ENV: 'preview', RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_WEBHOOK_SECRET: 'hook' });
+  }
+  assert.equal(await mode(), 'test');
+});
+
+test('base prices, mixed GST rates and decimal currency agree between cart and server', async () => {
+  const { cartTotals, validGst, validPrice } = load('@/lib/checkoutTotals');
+  const { quoteOrderFromCatalogue } = load('@/lib/orderPricing');
+  const fixtures = [
+    { ...product, pricing: [{ ...pricing[0], price: 299.75 }] },
+    { ...product, _id: '112233445566778899001122', gstPercentage: 0 },
+    { ...product, _id: '112233445566778899001123', gstPercentage: 12.5 },
+  ];
+  const lines = fixtures.map(product => ({ product, selectedPricing: product.pricing[0], quantity: 1 }));
+  const original = Product.findById;
+  Product.findById = id => ({ lean: async () => fixtures.find(p => p._id === id) });
+  try {
+    const totals = cartTotals(lines);
+    assert.equal(totals.subtotal, 897.75);
+    assert.equal(totals.productTax, 52);
+    assert.equal(totals.amountInPaise, 101975);
+    const { quote } = await quoteOrderFromCatalogue(lines);
+    assert.equal(quote.amountInPaise, totals.amountInPaise);
+    assert.equal(quote.orderItems[0].itemTotal, 299.75);
+    for (const invalid of [-1, 100.001, NaN, '18', null]) assert.equal(validGst(invalid), false);
+    for (const invalid of [0, 0.001, Infinity, '299']) assert.equal(validPrice(invalid), false);
+    fixtures[0].gstPercentage = 101;
+    assert.equal((await quoteOrderFromCatalogue(lines)).ok, false);
+  } finally {
+    Product.findById = original;
+  }
+});
+
+test('checkout to signed capture and delayed partial and full refunds', async () => {
+  const { cartTotals } = load('@/lib/checkoutTotals');
+  const cartItems = [{ product, quantity: 1, selectedPricing: pricing[0] }];
+  const totals = cartTotals(cartItems);
+  const payment = { id: 'pay_demo', status: 'authorized', captured: false };
+  const refunds = [];
+  let record, clears = 0;
+  mocks.razorpay = class {
+    orders = { create: async input => {
+      Object.assign(payment, { amount: input.amount, currency: input.currency, order_id: 'order_demo' });
+      return { ...input, id: payment.order_id };
+    } };
+    payments = { fetch: async () => ({ ...payment }), fetchMultipleRefund: async () => ({ items: refunds }) };
+  };
+  Order.create = async data => { record = { _id: 'fixture', ...data }; };
+  Order.findOne = async query => Object.keys(query).every(k => record[k] === query[k]) ? { ...record } : null;
+  Order.findOneAndUpdate = async (query, patch) => {
+    if (!Object.keys(query).every(k => (record[k] ?? null) === query[k])) return null;
+    return Object.assign(record, patch.$set);
+  };
+  Cart.updateOne = async () => { clears++; };
+  const create = load('@/app/api/razorpay/create-order/route').POST;
+  const webhook = load('@/app/api/razorpay/webhook/route').POST;
+  const response = await create(request({ cartItems, totals,
+    shippingAddress: { fullName: 'Fixture', phone: '0000000000', addressLine1: 'Fixture', city: 'Fixture', state: 'Fixture' } }));
+  const checkout = await response.json();
+  assert.equal(checkout.keyId, 'rzp_test_fixture');
+  assert.equal(checkout.amount, 38400);
+  assert.equal(record.orderStatus, 'pending');
+  const deliver = async (event, entity) => {
+    const payload = { [event.split('.')[0]]: { entity } };
+    const body = JSON.stringify({ event, payload }, null, 2);
+    return webhook(new Request('https://example.org/api/razorpay/webhook', {
+      method: 'POST', headers: { 'x-razorpay-signature': sign('hook', body) }, body,
+    }));
+  };
+  assert.equal((await deliver('payment.captured', payment)).status, 503);
+  assert.equal(clears, 0);
+  Object.assign(payment, { status: 'captured', captured: true });
+  assert.equal((await deliver('payment.captured', payment)).status, 200);
+  assert.equal(record.orderStatus, 'confirmed');
+  record.orderStatus = 'delivered';
+  const first = { id: 'rfnd_1', payment_id: payment.id, status: 'processed', amount: 10000, currency: 'INR' };
+  const second = { ...first, id: 'rfnd_2', amount: 28400 };
+  refunds.push(first);
+  payment.amount_refunded = first.amount;
+  assert.equal((await deliver('refund.processed', first)).status, 200);
+  assert.equal(record.orderStatus, 'delivered');
+  assert.equal(record.processedRefundAmount, 100);
+  assert.equal((await deliver('refund.processed', second)).status, 503);
+  refunds.push(second);
+  Object.assign(payment, { status: 'refunded', amount_refunded: 38400 });
+  assert.equal((await deliver('refund.processed', second)).status, 200);
+  assert.equal(record.refundStatus, 'refunded');
+  assert.equal(record.processedRefundAmount, 384);
+  assert.equal(clears, 1);
+});
+
+test('offline authenticator enrollment produces independent keys the verifier can read', async () => {
+  const { enrollment } = require('../scripts/staff-mfa.cjs');
+  const { staffKey } = load('@/lib/staffMfa');
+  await assert.rejects(enrollment('invalid'));
+  const first = await enrollment(productId);
+  const next = await enrollment(productId);
+  assert.ok(first.qr.length > 100);
+  assert.ok(first.entry[productId] !== next.entry[productId]);
+  process.env.ADMIN_TOTP_KEYS = JSON.stringify(first.entry);
+  assert.equal(staffKey(productId).length, 20);
+  assert.equal(staffKey('other'), null);
 });

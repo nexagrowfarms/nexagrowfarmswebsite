@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { cartTotals } from '@/lib/checkoutTotals';
 import { formatPricingDisplayLabel } from '@/lib/pricingDisplay';
 import type { PricingUnit } from '@/lib/pricingUnits';
 
@@ -197,15 +198,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
     }
   };
 
-  const calculateTotal = () => {
-    return cart.reduce((total, item) => {
-      // Use selectedPricing price if available, otherwise fall back to product price
-      const itemPrice = item.selectedPricing?.price || item.product.price || 0;
-      return total + (itemPrice * item.quantity);
-    }, 0);
-  };
-
-  const total = calculateTotal();
+  const totals = cartTotals(cart);
 
   const nextSlide = () => {
     if (suggestedProducts.length > 0) {
@@ -571,9 +564,14 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
         <div className="flex-shrink-0 p-3 border-t border-gray-100 bg-white">
           {cart.length > 0 && (
             <>
+              <div className="text-sm text-gray-600 space-y-1 mb-2">
+                <p className="flex justify-between">Products before GST <span>₹{totals.subtotal.toFixed(2)}</span></p>
+                <p className="flex justify-between">Delivery <span>{totals.shippingCost ? '₹' + totals.shippingCost.toFixed(2) : 'Free'}</span></p>
+                <p className="flex justify-between">GST on products and delivery <span>₹{totals.tax.toFixed(2)}</span></p>
+              </div>
               <div className="flex justify-between items-center mb-3">
                 <span className="text-base font-medium text-gray-800">Total:</span>
-                <span className="text-xl font-bold text-gray-900">₹{total.toFixed(2)}</span>
+                <span className="text-xl font-bold text-gray-900">₹{totals.totalAmount.toFixed(2)}</span>
               </div>
               
               <button 
