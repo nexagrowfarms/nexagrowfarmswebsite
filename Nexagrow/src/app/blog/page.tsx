@@ -1,4 +1,5 @@
-'use client';
+import { pageMeta } from '@/lib/seo';
+export const metadata = pageMeta('Moringa Journal', 'Read about the farm, the research on moringa and growing it in Uttar Pradesh.', '/blog');
 
 import React from 'react';
 import { FileText, Leaf, Calendar, ArrowRight } from 'lucide-react';
@@ -11,7 +12,7 @@ export default function BlogPage() {
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />
 
-      <div className="max-w-4xl mx-auto px-4 pt-36 sm:pt-40 md:pt-44 pb-12">
+      <div className="max-w-4xl mx-auto px-4 pt-14 pb-12">
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 mb-4">
             <FileText className="w-8 h-8" style={{ color: 'var(--leaf-600)' }} />
@@ -19,7 +20,7 @@ export default function BlogPage() {
               className="text-4xl md:text-5xl font-bold bg-clip-text text-transparent"
               style={{ backgroundImage: 'linear-gradient(to right, var(--leaf-600), var(--leaf-500))', WebkitBackgroundClip: 'text' }}
             >
-              Blog
+              Farm journal
             </h1>
             <FileText className="w-8 h-8" style={{ color: 'var(--leaf-600)' }} />
           </div>
@@ -54,8 +55,8 @@ export default function BlogPage() {
                 href={`/blog/${post.slug}`}
                 className="inline-flex items-center gap-2 font-semibold transition-colors"
                 style={{ color: 'var(--leaf-600)' }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--leaf-700)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--leaf-600)'; }}
+
+
               >
                 Read more
                 <ArrowRight className="w-4 h-4" />
@@ -74,8 +75,8 @@ export default function BlogPage() {
             href="/contact"
             className="inline-block bg-white font-bold py-2.5 px-6 rounded-lg transition-colors text-sm"
             style={{ color: 'var(--leaf-600)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--leaf-50)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'white'; }}
+
+
           >
             Contact us
           </Link>

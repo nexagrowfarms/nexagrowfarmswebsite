@@ -6,7 +6,7 @@ export interface DefaultProduct {
   gstPercentage: number;
   pricing: Array<{
     quantity: number;
-    unit: string;
+    unit: import('./pricingUnits').PricingUnit;
     price: number;
     sizeLabel?: string;
   }>;
@@ -14,8 +14,8 @@ export interface DefaultProduct {
 
 export const DEFAULT_PRODUCTS: DefaultProduct[] = [
   {
-    name: "Organic Moringa Leaf Powder (100g Sachet)",
-    description: "100% certified organic moringa oleifera leaf powder grown sustainably on our Prayagraj farms. Packaged in a convenient 100g airtight eco-friendly freshness sachet. Rich in 9 essential amino acids, iron, calcium, and potent antioxidants.",
+    name: "Moringa Leaf Powder (100g Sachet)",
+    description: "Currently unavailable. Contact the farm for availability.",
     image: "/powder_packaging.webp",
     type: "popular",
     gstPercentage: 5,
@@ -26,19 +26,8 @@ export const DEFAULT_PRODUCTS: DefaultProduct[] = [
     ],
   },
   {
-    name: "Organic Moringa Herbal Tea",
-    description: "Gentle, whole-leaf organic moringa infusion packed with natural flavonoids and antioxidants. A clean, caffeine-free herbal brew that refreshes your body, supports immunity, and promotes calm digestion.",
-    image: "/Leaves.jpg",
-    type: "latest",
-    gstPercentage: 5,
-    pricing: [
-      { quantity: 100, unit: "gm", price: 349, sizeLabel: "100g Loose Leaf / 25 Bags" },
-      { quantity: 200, unit: "gm", price: 649, sizeLabel: "200g Tin Pack" },
-    ],
-  },
-  {
-    name: "Organic Moringa Capsules (500mg)",
-    description: "Pure organic moringa leaf extract sealed inside 100% vegetarian plant capsules. Convenient daily superfood nutrition for sustained natural energy, metabolic balance, and cellular defense.",
+    name: "Moringa Capsules (500mg)",
+    description: "Currently unavailable. Contact the farm for availability.",
     image: "/capsule.webp",
     type: "healthy",
     gstPercentage: 12,

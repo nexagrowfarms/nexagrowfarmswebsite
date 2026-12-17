@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { displayName } from '@/lib/productDetails';
 import { cartTotals } from '@/lib/checkoutTotals';
 import { formatPricingDisplayLabel } from '@/lib/pricingDisplay';
 import type { PricingUnit } from '@/lib/pricingUnits';
@@ -355,7 +356,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                         <div className="relative flex-shrink-0">
                           <Image
                             src={item.product.image || '/api/placeholder/60/60'}
-                            alt={item.product.name}
+                            alt={displayName(item.product.name)}
                             width={60}
                             height={60}
                             className="rounded-lg object-cover"
@@ -366,7 +367,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                           <div className="flex justify-between items-start mb-1">
                             <div className="flex-1">
                               <h3 className="font-medium text-gray-900 text-sm leading-tight">
-                                {item.product.name}
+                                {displayName(item.product.name)}
                               </h3>
                               
                               {/* Size Display with Edit Option */}
@@ -497,7 +498,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                   />
                   <div className="flex-1 min-w-0">
                     <h4 className="text-sm font-medium text-gray-800 truncate">
-                      {suggestedProducts[currentSlide]?.name}
+                      {displayName(suggestedProducts[currentSlide]?.name || '')}
                     </h4>
                     <div className="flex flex-col">
                       <span className="text-sm font-semibold text-gray-900">
@@ -576,7 +577,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
               
               <button 
                 className="w-full text-white py-2.5 px-4 rounded-lg font-medium transition-colors mb-2 flex items-center justify-center gap-2"
- style={{ backgroundColor: 'var(--leaf-500)' }}
+ style={{ backgroundColor: 'var(--pine)' }}
                 onClick={handleCheckout}
               >
                 <ShoppingBag className="h-4 w-4" />

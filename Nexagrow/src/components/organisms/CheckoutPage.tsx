@@ -3,7 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { useCart } from '@/hooks/useCart';
+import { useCart } from '@/app/context/CartContext';
+import { cartTotals } from '@/lib/checkoutTotals';
+import { track } from '@/lib/analytics';
 import CheckoutForm from '@/components/CheckOutForm';
 import RazorpayPayment from '@/components/organisms/RazorpayPayment';
 
@@ -46,17 +48,14 @@ export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: 
   
   const [razorpayPaymentData, setRazorpayPaymentData] = useState<UPIPaymentData | null>(null);
   
-  const {
-    cartItems,
-    totals,
-    isLoading,
-    error,
-  } = useCart();
-
-  // Debug logging
+  const { cart: cartItems, loading: isLoading, error } = useCart();
+  const totals = cartTotals(cartItems);
   useEffect(() => {
-    console.log('🔍 Checkout Page State:', { step, cartItemsCount: cartItems?.length, totals });
-  }, [step, cartItems, totals]);
+    if (cartItems.length && !isLoading && !error) track('begin_checkout', {
+      currency: 'INR', value: totals.subtotal,
+      items: cartItems.map(row => ({ item_id: row.product._id, quantity: row.quantity, price: row.product.price })),
+    });
+  }, [cartItems, isLoading, error, totals.subtotal]);
 
   // Notify parent only when step changes (e.g. to resize drawer)
   useEffect(() => {
@@ -104,7 +103,7 @@ export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: 
   const handlePaymentSuccess = () => {
     console.log('🎉 Payment successful, redirecting to orders');
     onCloseDrawer?.();
-    router.push('/my-orders');
+    window.location.assign('/my-orders');
   };
 
   if (status === 'loading' || isLoading) {

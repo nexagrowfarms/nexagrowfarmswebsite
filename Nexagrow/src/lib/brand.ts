@@ -29,7 +29,7 @@ export const BRAND = {
 
   // ── Tagline & SEO ──────────────────────────────────────────
   /** Brand tagline used in page titles and meta */
-  tagline: 'Organic Moringa & Wellness',
+  tagline: 'Farmer-Owned Moringa from Kanewra',
 
   /** Default <title> for pages that don't override it */
   get fullTitle() {
@@ -38,7 +38,7 @@ export const BRAND = {
 
   /** Default meta description for pages/products */
   defaultDescription:
-    'Nexa Grow Farms brings pure, organic moringa products and wellness from farm to table.',
+    'Shop moringa leaf powder and capsules directly from the farmer-owners of Nexa Grow Farms in Kanewra, Uttar Pradesh.',
 
   /** SEO keywords */
   keywords: [
@@ -46,9 +46,9 @@ export const BRAND = {
     'Nexa Grow',
     'NexaGrow',
     'Moringa',
-    'Organic Moringa',
+    'Moringa powder',
     'Wellness',
-    'Organic Supplements',
+    'Moringa capsules',
     'Farmer Producer Company',
   ],
 
@@ -57,7 +57,9 @@ export const BRAND = {
   email: 'contact@nexagrowfarms.com',
 
   /** Phone / WhatsApp (optional — add if used in components) */
-  // phone: '+91-XXXXXXXXXX',
+  phone: '7310400944',
+  whatsapp: 'https://wa.me/917310400944',
+  address: 'Khasra No. 355, Village Kanewra, Manda, Meja, Prayagraj, Uttar Pradesh 212104',
 
   // ── URLs & Domain ──────────────────────────────────────────
   /** Primary production domain (no trailing slash) */

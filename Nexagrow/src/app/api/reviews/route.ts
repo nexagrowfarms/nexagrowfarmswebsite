@@ -4,6 +4,7 @@ import Review from '@/models/Review';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import mongoose from 'mongoose';
+import { Order } from '@/models/Order';
 import User from '@/lib/User';
 
 export async function GET(req: NextRequest) {
@@ -28,6 +29,7 @@ export async function GET(req: NextRequest) {
             : r.userName || 'Customer',
         rating: r.rating,
         comment: r.comment,
+        verifiedPurchase: r.verifiedPurchase,
         createdAt: r.createdAt,
       })),
       { status: 200 }
@@ -55,7 +57,10 @@ export async function POST(req: NextRequest) {
     if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
       return NextResponse.json({ message: 'Valid productId is required' }, { status: 400 });
     }
-    if (!comment || typeof comment !== 'string' || !comment.trim()) {
+    if (rating !== undefined && (!Number.isInteger(rating) || !rating || rating < 1 || rating > 5)) {
+      return NextResponse.json({ message: 'Choose a rating from 1 to 5' }, { status: 400 });
+    }
+    if (!comment || typeof comment !== 'string' || !comment.trim() || comment.length > 1500) {
       return NextResponse.json({ message: 'Comment is required' }, { status: 400 });
     }
 
@@ -68,7 +73,11 @@ export async function POST(req: NextRequest) {
         ? session.user.name.trim()
         : 'Customer';
 
+    const delivered = await Order.exists({
+      userId: session.user.id, orderStatus: 'delivered', 'items.productId': productId,
+    });
     const review = await Review.create({
+      verifiedPurchase: Boolean(delivered),
       productId,
       userId: author._id,
       userName: safeUserName,
@@ -82,6 +91,7 @@ export async function POST(req: NextRequest) {
         userName: review.userName,
         rating: review.rating,
         comment: review.comment,
+        verifiedPurchase: review.verifiedPurchase,
         createdAt: review.createdAt,
       },
       { status: 201 }

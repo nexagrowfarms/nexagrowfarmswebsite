@@ -122,11 +122,12 @@ export async function POST(req: Request) {
     const { 
       productId, 
       quantity, 
-      selectedPricing: requested
+      selectedPricing: requested, guestLineId
     }: { 
       productId: string; 
       quantity: number; 
       selectedPricing?: Pricing;
+      guestLineId?: string;
     } = await req.json();
     
     
@@ -150,7 +151,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Choose an available pack' }, { status: 400 });
     }
 
+    if (guestLineId !== undefined && (typeof guestLineId !== 'string' || !/^[a-f0-9-]{36}$/i.test(guestLineId))) {
+      return NextResponse.json({ error: 'Invalid guest line' }, { status: 400 });
+    }
     let cart = await Cart.findOne({ userId });
+    if (guestLineId && cart?.guestImports?.includes(guestLineId)) {
+      return NextResponse.json({ success: true });
+    }
 
     const cartItem: {
       productId: Types.ObjectId;
@@ -176,6 +183,7 @@ export async function POST(req: Request) {
     if (!cart) {
       cart = await Cart.create({ 
         userId, 
+        guestImports: guestLineId ? [guestLineId] : [],
         items: [cartItem] 
       });
     } else {
@@ -209,6 +217,7 @@ export async function POST(req: Request) {
         cart.items.push(cartItem);
       }
       
+      if (guestLineId) cart.guestImports = [...(cart.guestImports || []).slice(-199), guestLineId];
       await cart.save();
     }
 

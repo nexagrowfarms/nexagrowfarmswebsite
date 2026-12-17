@@ -1,3 +1,5 @@
+import { pageMeta } from '@/lib/seo';
+export const metadata = pageMeta('Returns and Refunds', 'Check return eligibility and how to contact the farm about a damaged order or refund.', '/refund-policy');
 import Navbar from '@/components/Navbar';
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
@@ -13,10 +15,10 @@ export default function RefundPolicyPage() {
         </p>
         <p className="text-gray-600 mb-6">
           Refunds are processed within 7–10 business days. Products must be in original condition for eligible returns. 
-          Contact our support team for assistance with returns and refunds.
+          For a damaged or incorrect delivery, keep the packaging and contact us with the order number and a description of the issue. Ask us to confirm eligibility, applicable deadlines and return instructions before sending anything back.
         </p>
-        <Link href="/" className="inline-block font-medium" style={{ color: 'var(--leaf-600)' }}>
-          ← Back to Home
+        <Link href="/contact" className="inline-block font-medium" style={{ color: 'var(--leaf-600)' }}>
+          Contact support →
         </Link>
       </div>
     </div>

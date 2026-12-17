@@ -15,6 +15,7 @@ interface ICartItem {
 }
 
 interface ICart {
+  guestImports: string[];
   userId: string;
   items: ICartItem[];
 }
@@ -44,9 +45,11 @@ const CartItemSchema = new Schema<ICartItem>({
 });
 
 const CartSchema = new Schema<ICart>({
+  guestImports: { type: [String], default: [] },
   userId: { type: String, required: true, unique: true },
   items: [CartItemSchema]
 }, {
+  optimisticConcurrency: true,
   timestamps: true
 });
 

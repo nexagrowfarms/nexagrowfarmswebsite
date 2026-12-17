@@ -1,5 +1,6 @@
 'use client';
 
+import { track } from '@/lib/analytics';
 import { useState, useMemo, useEffect } from 'react';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { CartItem } from '@/hooks/useCart';
@@ -260,6 +261,10 @@ export default function CheckoutForm({
 
       if (response.ok && result.success) {
         setOrderResult(result.order);
+            track('purchase', { transaction_id: result.order.orderId, currency: 'INR', value: totals.subtotal,
+              tax: totals.tax, shipping: totals.shippingCost,
+              items: cartItems.map(row => ({ item_id: row.product._id, quantity: row.quantity, price: row.product.price })),
+            });
         setShowSuccessModal(true);
       } else {
         setAlertMessage('Failed to place order: ' + (result.error || 'Unknown error'));

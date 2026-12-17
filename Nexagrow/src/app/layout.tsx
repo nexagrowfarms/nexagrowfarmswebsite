@@ -1,5 +1,8 @@
 // app/layout.js
 import "./globals.css";
+import "./store.css";
+import Script from "next/script";
+import { measurementId } from "@/lib/analytics";
 import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Nunito_Sans } from "next/font/google";
 import { BRAND } from "@/lib/brand";
@@ -40,6 +43,8 @@ export const metadata: Metadata = {
   },
   description: BRAND.defaultDescription,
   keywords: [...BRAND.keywords],
+  robots: process.env.VERCEL_ENV === 'preview' ? { index: false, follow: false } : undefined,
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
   authors: [{ name: BRAND.name, url: BRAND.url }],
   creator: BRAND.name,
   publisher: BRAND.name,
@@ -48,7 +53,7 @@ export const metadata: Metadata = {
     description: BRAND.defaultDescription,
     url: BRAND.url,
     siteName: BRAND.name,
-    locale: "en_US",
+    locale: "en_IN",
     type: "website",
   },
   icons: {
@@ -65,6 +70,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`scroll-smooth ${playfair.variable} ${bodyFont.variable}`}>
       <body className={bodyFont.className}>
+        {measurementId && /^G-[A-Z0-9]+$/.test(measurementId) && <>
+          <Script src={'https://www.googletagmanager.com/gtag/js?id=' + measurementId} />
+          <Script id="ng-analytics">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${measurementId}');`}</Script>
+        </>}
         <QueryProvider>
           <ClientProviders>
             <ScrollbarVisibility />

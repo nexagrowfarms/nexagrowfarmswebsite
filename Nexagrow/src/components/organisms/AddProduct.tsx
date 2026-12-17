@@ -3,6 +3,7 @@
 import { Dispatch, SetStateAction, ChangeEvent } from "react";
 import Image from "next/image";
 import { Plus, Trash2 } from "lucide-react";
+import { detailLabels, type ProductDetails } from '@/lib/productDetails';
 import type { PricingUnit } from "@/lib/pricingUnits";
 import { ADMIN_PRODUCT_UNIT_OPTIONS } from "@/lib/pricingUnits";
 import { formatPricingDisplayLabel } from "@/lib/pricingDisplay";
@@ -18,6 +19,7 @@ interface Product {
   _id?: string;
   name: string;
   description: string;
+  details?: import('@/lib/productDetails').ProductDetails;
   image?: string;
   imageBase64?: string;
   type?: string;
@@ -124,6 +126,20 @@ export default function AddProducts({
             required
           />
 
+          <details className="rounded-xl border border-gray-300 p-4">
+            <summary className="font-semibold cursor-pointer">Public product details and evidence</summary>
+            <p className="mt-3 text-sm">Use approved label text only. Blank fields are omitted. The overview replaces the legacy description on the storefront. Supply HTTPS links and use Cloudinary for the label photo.</p>
+            {(Object.keys(detailLabels) as (keyof ProductDetails)[]).map(key => (
+              <label key={key} className="block mt-3">{detailLabels[key]}
+                <textarea value={product.details?.[key] ?? ''} maxLength={2000}
+                  className="w-full p-2 border rounded-lg" rows={2}
+                  onChange={event => {
+                    const value = event.target.value;
+                    setProduct(prev => ({ ...prev, details: { ...prev.details, [key]: value } }));
+                  }} />
+              </label>
+            ))}
+          </details>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Product tag (shown to users)

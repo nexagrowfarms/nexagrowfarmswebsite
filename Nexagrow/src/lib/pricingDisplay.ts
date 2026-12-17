@@ -11,8 +11,6 @@ const isOilName = (productName?: string) => /\boil\b/i.test(productName || '');
 /**
  * Human-readable size line for product cards / PDP / cart.
  * - Uses `sizeLabel` from DB when set.
- * - Oils sold as `piece`: never "pc"; maps 1→60ml bottle, 2→120ml bottle, n→n×60ml bottle.
- * - `ml`: quantity is volume (e.g. 60 → "60ml" or "60ml bottle" for oils).
  */
 export function formatPricingDisplayLabel(pricing: PricingLike, productName?: string): string {
   const label = pricing.sizeLabel?.trim();
@@ -20,12 +18,6 @@ export function formatPricingDisplayLabel(pricing: PricingLike, productName?: st
 
   const oil = isOilName(productName);
   const q = pricing.quantity;
-
-  if (oil && pricing.unit === 'piece') {
-    if (q === 1) return '60ml bottle';
-    if (q === 2) return '120ml bottle';
-    if (Number.isFinite(q) && q > 0) return `${q * 60}ml bottle`;
-  }
 
   if (pricing.unit === 'ml') {
     return oil ? `${q}ml bottle` : `${q}ml`;

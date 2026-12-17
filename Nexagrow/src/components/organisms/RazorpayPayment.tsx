@@ -1,5 +1,6 @@
 'use client';
 
+import { track } from '@/lib/analytics';
 import { useState, useCallback, useEffect } from 'react';
 import Script from 'next/script';
 import { ArrowLeft, CreditCard, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
@@ -144,6 +145,10 @@ export default function RazorpayPayment({
             if (verifyData.pending) return setStatus('pending');
             if (!verifyData.success) throw new Error('Payment could not be confirmed');
             setStatus('success');
+            track('purchase', { transaction_id: orderId, currency: 'INR', value: totals.subtotal,
+              tax: totals.tax, shipping: totals.shippingCost,
+              items: cartItems.map(row => ({ item_id: row.product._id, quantity: row.quantity, price: row.product.price })),
+            });
             onPaymentSuccess();
           } catch {
             // A callback failure can still be followed by a successful capture.

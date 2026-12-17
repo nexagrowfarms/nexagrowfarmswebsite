@@ -24,6 +24,7 @@ interface ProductPricing {
 interface ProductPayload {
   name: string;
   description: string;
+  details?: import('@/lib/productDetails').ProductDetails;
   type: string;
   pricing: ProductPricing[];
   gstPercentage?: number;
@@ -35,6 +36,7 @@ interface Product {
   _id?: string;
   name: string;
   description: string;
+  details?: import('@/lib/productDetails').ProductDetails;
   image?: string;
   imageBase64?: string;
   type?: string;
@@ -178,6 +180,7 @@ export default function AdminPanel() {
       const payload: ProductPayload = {
         name: product.name,
         description: product.description,
+        details: product.details,
         type: product.type || "latest",
         pricing: validPricing
       };

@@ -1,10 +1,11 @@
+import { parseDetails } from '@/lib/productDetails';
 import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
 import { Product } from "@/models/Product";
 import { isValidPricingUnit } from "@/lib/pricingUnits";
-import { DEFAULT_PRODUCTS } from "@/lib/defaultProducts";
+import { listProducts, offlineProducts } from '@/lib/catalogue';
 import { requireAdmin } from "@/lib/adminAuth";
 
 interface Pricing {
@@ -17,44 +18,12 @@ interface Pricing {
 // GET: Read-only product listing (zero DB writes during browsing)
 export async function GET() {
   try {
-    const conn = await connectDB();
-
-    if (conn) {
-      const products = await Product.find({}).lean();
-      if (products && products.length > 0) {
-        const seenNames = new Set<string>();
-        const uniqueProducts = [];
-        for (const p of products) {
-          const norm = (p.name || "").trim().toLowerCase();
-          if (!seenNames.has(norm)) {
-            seenNames.add(norm);
-            uniqueProducts.push(p);
-          }
-        }
-        return NextResponse.json(uniqueProducts, { status: 200 });
-      }
-    }
-
-    // Fallback when DB is unreachable or empty: mark as unavailable for purchase
-    const fallbackProducts = DEFAULT_PRODUCTS.map((prod, idx) => ({
-      _id: `seed-product-${idx + 1}`,
-      ...prod,
-      isUnavailable: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }));
-    return NextResponse.json(fallbackProducts, { status: 200 });
-  } catch (error) {
-    console.error("Get products error, returning fallback:", error);
-    const fallbackProducts = DEFAULT_PRODUCTS.map((prod, idx) => ({
-      _id: `seed-product-${idx + 1}`,
-      ...prod,
-      isUnavailable: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }));
-    return NextResponse.json(fallbackProducts, { status: 200 });
+    const products = await listProducts();
+    if (products.length) return NextResponse.json(products);
+  } catch {
+    console.warn('Catalogue unavailable');
   }
+  return NextResponse.json(offlineProducts());
 }
 
 // POST: Create a new product
@@ -70,6 +39,8 @@ export async function POST(req: NextRequest) {
   
     const body = await req.json();
     const { name, description, type = "latest", imageBase64, pricing, gstPercentage } = body;
+    const details = body.details === undefined ? undefined : parseDetails(body.details);
+    if (details === null) return NextResponse.json({ message: 'Check label fields and secure image/report links.' }, { status: 400 });
     if (gstPercentage !== undefined && !validGst(gstPercentage)) {
       return NextResponse.json({ message: 'Invalid GST rate' }, { status: 400 });
     }
@@ -116,6 +87,7 @@ export async function POST(req: NextRequest) {
     }
 
     const productData: Record<string, unknown> = {
+      details,
       name,
       description,
       type,

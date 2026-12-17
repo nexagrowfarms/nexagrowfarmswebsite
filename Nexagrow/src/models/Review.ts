@@ -6,6 +6,7 @@ export interface IReview {
   userId: mongoose.Types.ObjectId;
   userName: string;
   rating?: number;
+  verifiedPurchase?: boolean;
   comment: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -30,6 +31,7 @@ const reviewSchema = new mongoose.Schema<IReview>(
       required: true,
       trim: true,
     },
+    verifiedPurchase: { type: Boolean, default: false },
     rating: {
       type: Number,
       min: 1,

@@ -1,3 +1,4 @@
+import { parseDetails, type ProductDetails } from '@/lib/productDetails';
 import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
@@ -17,6 +18,7 @@ interface Pricing {
 interface ProductUpdateData {
   name?: string;
   description?: string;
+  details?: ProductDetails;
   type?: string;
   gstPercentage?: number;
   pricing?: Pricing[];
@@ -26,6 +28,7 @@ interface ProductUpdateData {
 interface ProductRequestBody {
   name?: string;
   description?: string;
+  details?: ProductDetails;
   type?: string;
   gstPercentage?: number;
   pricing?: Pricing[];
@@ -108,11 +111,14 @@ export async function PUT(
     }
     const body: ProductRequestBody = await req.json();
     const { name, description, type, image, imageBase64, pricing, gstPercentage } = body;
+    const details = body.details === undefined ? undefined : parseDetails(body.details);
+    if (details === null) return NextResponse.json({ message: 'Check label fields and secure image/report links.' }, { status: 400 });
     if (gstPercentage !== undefined && !validGst(gstPercentage)) {
       return NextResponse.json({ message: 'Invalid GST rate' }, { status: 400 });
     }
 
     const update: ProductUpdateData = {};
+    if (details) update.details = details;
 
     // Only add fields that are provided
     if (name !== undefined) update.name = name;

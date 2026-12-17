@@ -1,3 +1,5 @@
+import { pageMeta } from '@/lib/seo';
+export const metadata = pageMeta('Terms and Conditions', 'Terms for shopping at Nexa Grow Farms and using our website.', '/terms');
 import Navbar from '@/components/Navbar';
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';

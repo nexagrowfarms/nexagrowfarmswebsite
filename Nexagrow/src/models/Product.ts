@@ -1,3 +1,4 @@
+import { detailLabels, type ProductDetails } from '@/lib/productDetails';
 import { Schema, model, models } from 'mongoose';
 import { PRICING_UNITS } from '@/lib/pricingUnits';
 
@@ -32,6 +33,7 @@ export type Product = {
 
 
 export interface IProduct {
+  details?: ProductDetails;
   _id?: string;
   name: string;
   description: string;
@@ -53,6 +55,7 @@ const PricingSchema = new Schema<IPricing>({
 });
 
 const ProductSchema = new Schema<IProduct>({
+  details: Object.fromEntries(Object.keys(detailLabels).map(key => [key, String])),
   name: { type: String, required: true },
   description: { type: String, required: true },
   image: { type: String, required: true },

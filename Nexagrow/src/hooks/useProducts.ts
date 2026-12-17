@@ -1,5 +1,7 @@
 'use client';
 
+import { displayName as shopName } from '@/lib/productDetails';
+import { formatPricingDisplayLabel } from '@/lib/pricingDisplay';
 import { useQuery } from '@tanstack/react-query';
 import type { PricingUnit } from '@/lib/pricingUnits';
 
@@ -132,7 +134,7 @@ export const useProductsWithDisplayNames = () => {
         // For products with multiple pricing options, create separate entries
         if (product.pricing && product.pricing.length > 0) {
           product.pricing.forEach((pricing, index) => {
-            const displayName = `${product.name} (${pricing.quantity} ${pricing.unit} - ₹${pricing.price})`;
+            const displayName = `${shopName(product.name)} (${formatPricingDisplayLabel(pricing, product.name)} · ₹${pricing.price} + GST)`;
             result.push({
               id: `${product._id}_${index}`,
               name: product.name,

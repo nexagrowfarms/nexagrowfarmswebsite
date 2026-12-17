@@ -1,3 +1,6 @@
+export const FREE_SHIPPING = 1000;
+export const DELIVERY_FEE = 59;
+
 export function validPrice(value: unknown): value is number {
   return typeof value === 'number' && value > 0 &&
     Number.isSafeInteger(Math.round(value * 100)) && Math.round(value * 100) / 100 === value;
@@ -31,7 +34,7 @@ export function cartTotals(items: ReadonlyArray<{
 
 export function checkoutTotals(subtotal: number, productTax: number) {
   subtotal = Math.round(subtotal * 100) / 100;
-  const shippingCost = subtotal === 0 || subtotal >= 1000 ? 0 : 59;
+  const shippingCost = subtotal === 0 || subtotal >= FREE_SHIPPING ? 0 : DELIVERY_FEE;
   const deliveryGst = priceLine(shippingCost, 1, 18).gst;
   const tax = productTax + deliveryGst;
   const amountInPaise = Math.round(subtotal * 100) + (shippingCost + tax) * 100;

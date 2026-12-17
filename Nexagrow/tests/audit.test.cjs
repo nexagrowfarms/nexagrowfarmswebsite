@@ -422,3 +422,27 @@ test('offline authenticator enrollment produces independent keys the verifier ca
   assert.equal(staffKey(productId).length, 20);
   assert.equal(staffKey('other'), null);
 });
+
+test('guest line import uses catalogue prices and retries without duplicating quantities', async () => {
+  const route = load('@/app/api/cart/route');
+  let saved;
+  const save = async function () { saved = this.toObject(); };
+  Cart.create = async data => save.call(new Cart(data));
+  Cart.findOne = async () => saved && Object.assign(new Cart(saved), { save });
+  Product.findById = async () => product;
+  const line = { productId, quantity: 2, selectedPricing: { ...pricing[1], price: 1 }, guestLineId: crypto.randomUUID() };
+  for (let i = 0; i < 2; i++) assert.equal((await route.POST(request(line))).status, 200);
+  assert.equal(saved.items[0].quantity, 2);
+  assert.equal(saved.items[0].selectedPricing.price, 549);
+  assert.equal((await route.POST(request({ ...line, guestLineId: 'invalid' }))).status, 400);
+  assert.equal((await route.POST(request({ ...line, guestLineId: crypto.randomUUID() }))).status, 200);
+  assert.equal(saved.items[0].quantity, 4);
+});
+
+test('product evidence fields are allowlisted and legacy claims stay out of displayed names', () => {
+  const { parseDetails, displayName } = load('@/lib/productDetails');
+  assert.deepEqual(parseDetails({ nutrition: '  text  ', other: 'hidden' }), { nutrition: 'text' });
+  assert.equal(parseDetails({ report: 'javascript:alert(1)' }), null);
+  assert.equal(parseDetails({ labelImage: 'https://bad.example/p.png' }), null);
+  assert.equal(displayName('Organic Moringa Leaf Powder (100g Sachet)'), 'Moringa Leaf Powder');
+});

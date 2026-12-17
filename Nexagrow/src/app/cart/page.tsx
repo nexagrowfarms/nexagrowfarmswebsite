@@ -1,45 +1,45 @@
 'use client';
 
-import { useCart } from "../context/CartContext";
-import { formatPricingDisplayLabel } from "@/lib/pricingDisplay";
+import Link from 'next/link';
+import Navbar from '@/components/Navbar';
+import { useCart } from '../context/CartContext';
+import { formatPricingDisplayLabel } from '@/lib/pricingDisplay';
+import { displayName, packKey } from '@/lib/productDetails';
+import { cartTotals } from '@/lib/checkoutTotals';
+import { useSession } from 'next-auth/react';
 
 export default function CartPage() {
-  const { cart, removeFromCart, updateQuantity, error } = useCart();
-
-  if (cart.length === 0) {
-    return <p className="p-4">Your cart is empty.</p>;
-  }
-
-  return (
-    <div className="p-4">
-      <h2 className="text-2xl font-bold mb-4">Your Cart</h2>
-      {error && <p role="alert">{error}</p>}
-      {cart.map((item) => (
-        <div key={item.lineId} className="mb-3 p-3 border rounded shadow">
-          <h3 className="text-lg font-semibold">{item.product.name}</h3>
-          {item.product.pricing?.length ? (
-            <select aria-label="Pack" value={item.product.pricing.findIndex(p =>
-              p.quantity === item.selectedPricing?.quantity && p.unit === item.selectedPricing.unit &&
-              p.sizeLabel === item.selectedPricing.sizeLabel)}
-              onChange={e => updateQuantity(item.product._id, item.quantity, item.lineId,
-                item.product.pricing?.[Number(e.target.value)])}>
-              {item.product.pricing.map((pack, index) =>
-                <option key={index} value={index}>{formatPricingDisplayLabel(pack, item.product.name)} · ₹{pack.price}</option>)}
-            </select>
-          ) : null}
-          <div>
-            <button disabled={item.quantity <= 1} onClick={() => updateQuantity(item.product._id, item.quantity - 1, item.lineId)}>−</button>
-            <span className="px-3">Quantity {item.quantity}</span>
-            <button disabled={item.quantity >= 100} onClick={() => updateQuantity(item.product._id, item.quantity + 1, item.lineId)}>+</button>
-          </div>
-          <button
-            className="mt-2 bg-red-500 text-white px-2 py-1 rounded"
-            onClick={() => item.product._id && removeFromCart(item.product._id, item.lineId)}
-          >
-            Remove
-          </button>
+  const { cart, removeFromCart, updateQuantity, error, loading } = useCart();
+  const { data } = useSession();
+  const totals = cartTotals(cart);
+  return <><Navbar/><main className="ng"><section className="ng-wrap ng-section max-w-3xl">
+    <h1 className="ng-title">Your cart</h1>
+    {error && <p role="alert">{error} <button className="underline" onClick={() => location.reload()}>Refresh</button></p>}
+    {!cart.length && <p>{loading ? 'Loading cart…' : 'Your cart is empty.'}</p>}
+    {cart.map(({ product, selectedPricing, lineId, quantity }) => {
+      const change = (qty: number, index?: number) =>
+        updateQuantity(product._id, qty, lineId, index === undefined ? undefined : product.pricing?.[index]).catch(() => {});
+      return <div className="border-b border-black/15 py-6 flex flex-wrap gap-4 items-center justify-between" key={lineId}>
+        <div><h2 className="text-xl mb-2">{displayName(product.name)}</h2>
+          <select aria-label="Pack" disabled={loading} className="p-2 border rounded-lg max-w-full"
+            value={product.pricing?.findIndex(p => selectedPricing && packKey(p) === packKey(selectedPricing))}
+            onChange={event => change(quantity, Number(event.target.value))}>
+            <option disabled value={-1}>Choose a current pack</option>
+            {product.pricing?.map((p,i) => <option key={i} value={i}>{formatPricingDisplayLabel(p, product.name)} · ₹{p.price}</option>)}
+          </select></div>
+        <div className="ng-counter">
+          <button aria-label="Decrease quantity" disabled={loading || quantity <= 1} onClick={() => change(quantity-1)}>−</button>
+          {quantity}
+          <button aria-label="Increase quantity" disabled={loading || quantity >= 100} onClick={() => change(quantity+1)}>+</button>
         </div>
-      ))}
-    </div>
-  );
+        <button className="underline" disabled={loading} onClick={() => removeFromCart(product._id,lineId).catch(() => {})}>Remove</button>
+      </div>;
+    })}
+    {cart.length > 0 && <div className="my-6 grid gap-3">
+      <p>Subtotal ₹{totals.subtotal} · Shipping ₹{totals.shippingCost} · GST ₹{totals.tax}</p>
+      <strong>Total ₹{totals.totalAmount}</strong>
+      {!loading && !error && <Link className="ng-button" href={data ? '/checkout' : '/login?callbackUrl=%2Fcheckout'}>{data ? 'Checkout' : 'Sign in to checkout'}</Link>}
+    </div>}
+    <Link href="/collections/moringa" className="ng-link mt-6">Continue shopping</Link>
+  </section></main></>;
 }

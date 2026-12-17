@@ -1,32 +1,28 @@
-'use client';
+import { pageMeta } from '@/lib/seo';
 
 import React from 'react';
-import { useParams } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Link from 'next/link';
 import { blogPostsBySlug } from '@/lib/blogPosts';
 import BlogArticleContent from '@/components/BlogArticleContent';
 
-export default function BlogPostPage() {
-  const params = useParams();
-  const slug = typeof params?.slug === 'string' ? params.slug : '';
-  const post = slug ? blogPostsBySlug[slug] : null;
+type Props = { params: Promise<{ slug: string }> };
 
-  if (!post) {
-    return (
-      <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
-        <Navbar />
-        <div className="max-w-2xl mx-auto px-4 pt-36 pb-12 text-center">
-          <p className="mb-4" style={{ color: 'var(--leaf-700)' }}>Post not found.</p>
-          <Link href="/blog" className="font-semibold hover:underline" style={{ color: 'var(--leaf-600)' }}>
-            Back to Blog
-          </Link>
-        </div>
-      </div>
-    );
-  }
+async function article({ params }: Props) {
+  const { slug } = await params;
+  if (!Object.hasOwn(blogPostsBySlug, slug)) notFound();
+  return blogPostsBySlug[slug];
+}
 
+export async function generateMetadata(props: Props) {
+  const post = await article(props);
+  return pageMeta(post.title, post.excerpt, '/blog/' + post.slug, post.image);
+}
+
+export default async function BlogPostPage(props: Props) {
+  const post = await article(props);
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />

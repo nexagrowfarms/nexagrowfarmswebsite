@@ -1,3 +1,5 @@
+import { pageMeta } from '@/lib/seo';
+export const metadata = pageMeta('Privacy Policy', 'How Nexa Grow Farms handles your order details, enquiries and support messages.', '/privacy-policy');
 import Navbar from '@/components/Navbar';
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
@@ -14,6 +16,10 @@ export default function PrivacyPolicyPage() {
         <p className="text-gray-600 mb-6">
           We collect information you provide when placing orders or contacting us.
           Your data is used to process orders, improve our services, and communicate with you. We do not sell your personal information.
+        </p>
+        <p className="text-gray-600 mb-6">
+          Your browser stores wishlist selections locally. A guest cart and pack choices last for the current tab. When you sign in, guest items transfer to your account.
+          {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && ' We use Google Analytics to measure page visits and shopping events, including products, amounts and transaction identifiers.'}
         </p>
         <p className="text-gray-600 mb-6">
           Our optional chat sends your message and up to eight recent messages to Google Gemini to generate replies.

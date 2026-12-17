@@ -3,10 +3,8 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Leaf, Phone, Mail, MapPin, Send, User, Package, Hash, MessageSquare, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { Phone, Mail, Send, User, Package, Hash, MessageSquare, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { useProductsWithDisplayNames } from '@/hooks/useProducts';
-import Image from 'next/image';
-import { BRAND } from '@/lib/brand';
 
 // Type definitions (same as before)
 interface FormData {
@@ -287,69 +285,15 @@ export function EnquiryForm() {
   };
 
   return (
-    <div className="min-h-screen p-0 sm:p-4">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Leaf className="w-8 h-8" style={{ color: 'var(--leaf-500)' }} />
-            <h1 className="text-4xl font-bold bg-clip-text text-transparent" style={{ backgroundImage: 'linear-gradient(to right, var(--leaf-600), var(--leaf-500))', color: 'transparent', WebkitBackgroundClip: 'text' }}>
-              {BRAND.name}
-            </h1>
-            <Leaf className="w-8 h-8" style={{ color: 'var(--leaf-500)' }} />
-          </div>
-          <p className="text-gray-600 text-lg">Nourishing You, Empowering Them</p>
-        </div>
-
-        <div className="grid lg:grid-cols-2 gap-6 sm:gap-8">
-          {/* Left Side - Image and Info */}
-          <div className="space-y-6 min-w-0">
-            <div className="relative overflow-hidden rounded-2xl shadow-xl">
-              <div className="h-96 flex items-center justify-center" style={{ background: 'linear-gradient(to bottom right, var(--leaf-300), var(--leaf-400), var(--stem-light))' }} />
-              <div className="absolute inset-0">
-                <Image
-                  src={BRAND.logo}
-                  alt={BRAND.name}
-                  fill
-                  className="object-contain opacity-30 p-16"
-                />
-              </div>
-            </div>
-
-            {/* Contact Info */}
-            <div className="bg-white rounded-2xl p-6 shadow-lg">
-              <h3 className="text-xl font-semibold text-gray-800 mb-4">Get in Touch</h3>
-              <div className="space-y-3">
-                <div className="flex items-start gap-3 text-gray-600">
-                  <Phone className="w-5 h-5 flex-shrink-0 mt-1" style={{ color: 'var(--leaf-500)' }} />
-                  <span>Contact us for inquiries</span>
-                </div>
-                
-                <div className="flex items-start gap-3 text-gray-600">
-                  <MapPin className="w-5 h-5 flex-shrink-0 mt-1" style={{ color: 'var(--leaf-500)' }} />
-                  <span className="leading-relaxed">
-                    {BRAND.legalName}<br />
-                    Khasra no. 355,<br />
-                    Village- Kanewra, Manda, Meja<br />
-                    Prayagraj- 212104, Uttar Pradesh
-                  </span>
-                </div>
-                <div className="flex items-start gap-3 text-gray-600">
-                  <Mail className="w-5 h-5 flex-shrink-0 mt-1" style={{ color: 'var(--leaf-500)' }} />
-                  <span>
-                    <strong>CIN:</strong> {BRAND.cin}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
+    <div>
+      <div>
+        <div>
           {/* Right Side - Form */}
-          <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-8 min-w-0">
+          <div className="bg-white rounded-2xl border border-black/10 p-4 sm:p-8 min-w-0">
             <div className="mb-6">
               <h2 className="text-2xl font-bold text-gray-800 mb-2">Quick Enquiry</h2>
               <p className="text-gray-600">
-                Tell us about your organic product requirements and we&#39;ll get back to you!
+                Tell us which product or pack you are interested in.
               </p>
             </div>
 
