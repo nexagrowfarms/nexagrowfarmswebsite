@@ -36,7 +36,7 @@ interface CartContextType {
   cart: CartItem[];
   addToCart: (productId: string, quantity: number, selectedPricing?: Pricing) => Promise<void>;
   removeFromCart: (productId: string, lineId?: string) => Promise<void>;
-  updateQuantity: (productId: string, quantity: number, lineId?: string) => Promise<void>;
+  updateQuantity: (productId: string, quantity: number, lineId?: string, selectedPricing?: Pricing) => Promise<void>;
   loading: boolean;
   error: string | null;
 }
@@ -83,29 +83,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
 
     try {
       setError(null);
-      console.log('Adding to cart - Context:', { productId, quantity, selectedPricing }); // Debug log
-      
-      // Prepare the request payload with pricing information
-      const payload: {
-        productId: string;
-        quantity: number;
-        selectedPricing?: Pricing;
-      } = {
-        productId,
-        quantity,
-        ...(selectedPricing && { selectedPricing }),
-      };
-      
-      
-      // If pricing information is provided, include it
-      if (selectedPricing) {
-        payload.selectedPricing = selectedPricing;
-      }
-
-      console.log('Cart payload:', payload); // Debug log
-      const response = await axios.post('/api/cart', payload);
-      console.log('Cart API response:', response.data); // Debug log
-      
+      await axios.post('/api/cart', { productId, quantity, selectedPricing });
       // Only refresh cart after successful addition
       await fetchCart();
     } catch (error) {
@@ -132,7 +110,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const updateQuantity = async (productId: string, quantity: number, lineId?: string) => {
+  const updateQuantity = async (productId: string, quantity: number, lineId?: string, selectedPricing?: Pricing) => {
     if (!session) {
       setError('Please login to modify cart');
       return;
@@ -140,7 +118,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
 
     try {
       setError(null);
-      await axios.put('/api/cart', { productId, quantity, lineId });
+      await axios.put('/api/cart', { productId, quantity, lineId, selectedPricing });
       await fetchCart(); // Refresh cart after updating
     } catch (error) {
       console.error('Error updating cart:', error);

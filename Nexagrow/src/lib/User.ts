@@ -11,6 +11,9 @@ export interface IUser {
   provider: 'credentials' | 'google' | 'yahoo';
   emailVerified?: boolean;
   role?: UserRole;
+  providerSubject?: string;
+  lastStep?: number;
+  lastAttempt?: Date;
   resetPasswordTokenHash?: string | null;
   resetPasswordExpires?: Date | null;
   createdAt?: Date;
@@ -40,6 +43,9 @@ const userSchema = new mongoose.Schema<IUser>(
       required: true,
     },
     emailVerified: { type: Boolean, default: false },
+    providerSubject: String,
+    lastStep: Number,
+    lastAttempt: Date,
     role: {
       type: String,
       enum: ['user', 'admin'],

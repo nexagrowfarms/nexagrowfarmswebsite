@@ -1,3 +1,4 @@
+import { matchesQuote } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
 import { getServerSession } from 'next-auth';
@@ -51,12 +52,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Database connection unavailable' }, { status: 503 });
     }
 
-    const quoted = await quoteOrderFromCatalogue(session.user.id, cartItems);
+    const quoted = await quoteOrderFromCatalogue(cartItems);
     if (!quoted.ok) {
       return NextResponse.json({ error: quoted.error }, { status: quoted.status });
     }
 
     const { quote } = quoted;
+    if (!matchesQuote(quote, body.totals)) {
+      return NextResponse.json({ error: 'Quote changed. Refresh your cart and confirm the new total.' }, { status: 409 });
+    }
     const keyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID)?.trim();
     const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
     if (!keyId || !keySecret) {
@@ -64,7 +68,7 @@ export async function POST(request: NextRequest) {
     }
 
     const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
-    const orderId = await generateOrderId();
+    const orderId = generateOrderId();
     const shortId = String(session.user.id).slice(-8);
     const receipt = `rec_${Date.now().toString(36)}_${shortId}`.slice(0, 40);
 
@@ -74,6 +78,9 @@ export async function POST(request: NextRequest) {
       receipt,
     });
 
+    if (Number(rzpOrder.amount) !== quote.amountInPaise || rzpOrder.currency !== 'INR') {
+      return NextResponse.json({ error: 'Payment quote mismatch' }, { status: 502 });
+    }
     await Order.create({
       orderId,
       userId: session.user.id,
@@ -91,7 +98,7 @@ export async function POST(request: NextRequest) {
       },
       paymentMethod: PaymentMethod.Razorpay,
       paymentStatus: PaymentStatus.Pending,
-      orderStatus: OrderStatus.Confirmed,
+      orderStatus: OrderStatus.Pending,
       razorpayOrderId: rzpOrder.id,
       currency: 'INR',
       subtotal: quote.subtotal,
@@ -107,21 +114,7 @@ export async function POST(request: NextRequest) {
       currency: rzpOrder.currency,
       totalAmount: quote.totalAmount,
     });
-  } catch (error: unknown) {
-    console.error('Razorpay create order error:', error);
-    const statusCode =
-      typeof error === 'object' &&
-      error !== null &&
-      'statusCode' in error &&
-      (error as { statusCode?: number }).statusCode === 401
-        ? 401
-        : 500;
-    const message =
-      error instanceof Error
-        ? error.message
-        : typeof error === 'object' && error !== null && 'error' in error
-          ? String((error as { error?: { description?: string } }).error?.description || 'Failed to create order')
-          : 'Failed to create order';
-    return NextResponse.json({ error: message }, { status: statusCode });
+  } catch {
+    return NextResponse.json({ error: 'Could not create payment order' }, { status: 503 });
   }
 }

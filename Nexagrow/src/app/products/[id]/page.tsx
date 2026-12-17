@@ -42,7 +42,7 @@ interface ReviewItem {
 }
 
 const SERVICE_HIGHLIGHTS = [
-  { icon: Truck, label: 'Free shipping', sub: 'above 1499' },
+  { icon: Truck, label: 'Free shipping', sub: 'from ₹1,000' },
   { icon: CreditCard, label: 'Secure', sub: 'Payments' },
   { icon: User, label: 'Farmers', sub: 'Empowerment' },
   { icon: Package, label: 'COD', sub: 'available' },
@@ -93,7 +93,10 @@ export default function ProductPage() {
         setProduct(productData);
 
         if (productData.pricing?.length > 0) {
-          setSelectedPricing(productData.pricing[0]);
+          const saved = sessionStorage.getItem('pack-' + productId);
+          const prior = productData.pricing.find((p: Pricing) => JSON.stringify([p.quantity, p.unit, p.sizeLabel]) === saved);
+          setSelectedPricing(prior || productData.pricing[0]);
+          sessionStorage.removeItem('pack-' + productId);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to fetch product');
@@ -125,6 +128,9 @@ export default function ProductPage() {
   }, [productId]);
 
   const handleAddToCart = async () => {
+    if (productId.startsWith('seed-product-')) return;
+    if (selectedPricing) sessionStorage.setItem('pack-' + productId,
+      JSON.stringify([selectedPricing.quantity, selectedPricing.unit, selectedPricing.sizeLabel]));
     if (status === 'unauthenticated') {
       setShowSignInPopup(true);
       return;
@@ -346,7 +352,7 @@ export default function ProductPage() {
             })()}
             <div className="mb-4">
               <p className="text-2xl font-bold" style={{ color: 'var(--leaf-800)' }}>₹{getCurrentPrice()}</p>
-              <p className="text-sm text-gray-500">MRP (Incl. of all taxes)</p>
+              <p className="text-sm text-gray-500">GST added at checkout</p>
             </div>
 
             {/* Variant selection */}
@@ -356,7 +362,6 @@ export default function ProductPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {product.pricing.map((p, i) => {
                     const isSelected = selectedPricing?.quantity === p.quantity && selectedPricing?.unit === p.unit;
-                    const isBestseller = i === 0 && (product.type === 'popular' || product.type === 'latest');
                     return (
                       <button
                         key={i}
@@ -368,11 +373,6 @@ export default function ProductPage() {
                           borderColor: isSelected ? 'var(--leaf-400)' : 'var(--leaf-200)',
                         }}
                       >
-                        {isBestseller && (
-                          <span className="absolute -top-2 left-2 px-2 py-0.5 text-xs font-bold rounded" style={{ backgroundColor: 'var(--leaf-600)', color: 'white' }}>
-                            BESTSELLER
-                          </span>
-                        )}
                         <p className="font-semibold text-sm" style={{ color: 'var(--leaf-800)' }}>
                           {formatPricingDisplayLabel(p, product.name)}
                         </p>
@@ -413,11 +413,11 @@ export default function ProductPage() {
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={addingToCart || status === 'loading'}
+                disabled={addingToCart || status === 'loading' || productId.startsWith('seed-product-')}
                 className="flex-1 py-4 px-6 rounded-xl font-bold text-white uppercase text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                 style={{ backgroundColor: status === 'unauthenticated' ? 'var(--leaf-500)' : 'var(--leaf-600)' }}
               >
-                {addingToCart ? 'Adding...' : status === 'unauthenticated' ? 'Sign in to Add to Cart' : 'Add to Cart'}
+                {productId.startsWith('seed-product-') ? 'Temporarily unavailable' : addingToCart ? 'Adding...' : status === 'unauthenticated' ? 'Sign in to Add to Cart' : 'Add to Cart'}
               </button>
             </div>
 

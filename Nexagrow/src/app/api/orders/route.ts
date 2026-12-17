@@ -1,3 +1,4 @@
+import { matchesQuote } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Order, OrderStatus, PaymentStatus, PaymentMethod } from '@/models/Order';
@@ -60,13 +61,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Quote prices, product-specific GST, shipping, and delivery GST strictly on the server
-    const quoted = await quoteOrderFromCatalogue(userId, cartItems);
+    const quoted = await quoteOrderFromCatalogue(cartItems);
     if (!quoted.ok) {
       return NextResponse.json({ error: quoted.error }, { status: quoted.status });
     }
 
     const { quote } = quoted;
-    const orderId = await generateOrderId();
+    if (!matchesQuote(quote, body.totals)) {
+      return NextResponse.json({ error: 'Quote changed. Refresh your cart and confirm the new total.' }, { status: 409 });
+    }
+    const orderId = generateOrderId();
 
     const order = new Order({
       orderId,
@@ -98,9 +102,8 @@ export async function POST(request: NextRequest) {
 
     try {
       await Cart.findOneAndUpdate(
-        { userId },
-        { $set: { items: [] } },
-        { new: true, upsert: true }
+        { userId, updatedAt: { $lte: order.createdAt } },
+        { $set: { items: [] } }
       );
     } catch (cartError) {
       console.error('Error clearing cart (non-critical):', cartError);
@@ -128,7 +131,7 @@ export async function GET(request: NextRequest) {
     await connectDB();
 
     const session = await getServerSession(authOptions);
-    if (!session) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized - Please sign in' }, { status: 401 });
     }
 
@@ -158,14 +161,22 @@ export async function GET(request: NextRequest) {
       query.orderStatus = status;
     }
 
-    // Strip internal staff fields (adminNotes, razorpay internals) from customer-facing responses
-    const projection = isAdmin ? undefined : '-adminNotes';
+    const projection = isAdmin ? undefined : [
+      'orderId', 'paymentMethod', 'paymentStatus', 'orderStatus', 'totalAmount', 'tax', 'subtotal',
+      'shippingCost', 'estimatedDelivery', 'deliveredAt', 'cancelledAt', 'cancellationReason',
+      'createdAt', 'refundAmount', 'refundStatus', 'processedRefundAmount',
+      'items.productId', 'items.productName', 'items.productImage', 'items.quantity', 'items.itemTotal',
+      'items.selectedPricing.quantity', 'items.selectedPricing.unit', 'items.selectedPricing.price',
+      'items.selectedPricing.sizeLabel', 'shippingAddress.fullName', 'shippingAddress.phone',
+      'shippingAddress.addressLine1', 'shippingAddress.addressLine2', 'shippingAddress.city',
+      'shippingAddress.state', 'shippingAddress.pincode', 'shippingAddress.landmark',
+    ].join(' ');
 
     const orders = await Order.find(query, projection)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
-      .populate('items.productId', 'name image');
+      .lean();
 
     const totalOrders = await Order.countDocuments(query);
     const totalPages = Math.ceil(totalOrders / limit);
@@ -185,17 +196,20 @@ export async function GET(request: NextRequest) {
         Order.countDocuments({ orderStatus: OrderStatus.Delivered }),
         Order.countDocuments({ orderStatus: OrderStatus.Cancelled }),
         Order.aggregate([
-          { $match: { orderStatus: { $ne: OrderStatus.Cancelled } } },
+          { $match: { orderStatus: { $in: [OrderStatus.Confirmed, OrderStatus.Delivered] } } },
           { $group: { _id: null, total: { $sum: '$totalAmount' } } },
         ]),
         Order.aggregate([
           {
             $match: {
-              orderStatus: { $ne: OrderStatus.Cancelled },
               paymentStatus: PaymentStatus.Paid,
             },
           },
-          { $group: { _id: null, total: { $sum: '$totalAmount' } } },
+          { $group: {
+            _id: null, total: { $sum: '$totalAmount' },
+            pending: { $sum: { $cond: [{ $eq: ['$refundStatus', 'pending'] }, '$refundAmount', 0] } },
+            refunded: { $sum: { $ifNull: ['$processedRefundAmount', { $cond: [{ $eq: ['$refundStatus', 'refunded'] }, '$refundAmount', 0] }] } },
+          } },
         ]),
       ]);
 
@@ -209,7 +223,8 @@ export async function GET(request: NextRequest) {
         cancelledOrders,
         totalOrderValue,
         collectedRevenue,
-        totalRevenue: collectedRevenue,
+        pendingRefunds: collectedRevenueAgg[0]?.pending || 0,
+        refunded: collectedRevenueAgg[0]?.refunded || 0,
       };
     }
 
@@ -242,13 +257,23 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const { orderId, orderStatus, paymentStatus, adminNotes, refundStatus } = body;
 
-    if (!orderId) {
+    if (typeof orderId !== 'string' || !orderId) {
       return NextResponse.json({ error: 'Order ID is required' }, { status: 400 });
     }
 
     const existingOrder = await Order.findOne({ orderId });
     if (!existingOrder) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+
+    const online = existingOrder.paymentMethod !== PaymentMethod.CashOnDelivery;
+    if ((online && (paymentStatus || refundStatus)) ||
+        (online && existingOrder.paymentStatus !== PaymentStatus.Paid && orderStatus && orderStatus !== OrderStatus.Cancelled) ||
+        orderStatus === OrderStatus.Pending ||
+        (existingOrder.orderStatus === OrderStatus.Cancelled && (orderStatus || paymentStatus)) ||
+        (refundStatus && (existingOrder.refundStatus !== 'pending' || refundStatus !== 'refunded')) ||
+        (paymentStatus && (orderStatus || existingOrder.paymentStatus === PaymentStatus.Paid))) {
+      return NextResponse.json({ error: 'Invalid order transition' }, { status: 409 });
     }
 
     interface OrderUpdateData {
@@ -271,7 +296,7 @@ export async function PUT(request: NextRequest) {
         updateData.cancelledAt = new Date();
         if (existingOrder.paymentStatus === PaymentStatus.Paid && existingOrder.refundStatus !== 'refunded') {
           updateData.refundStatus = 'pending';
-          updateData.refundAmount = existingOrder.totalAmount;
+          updateData.refundAmount = existingOrder.totalAmount - (existingOrder.processedRefundAmount || 0);
         }
       }
     }
@@ -288,7 +313,11 @@ export async function PUT(request: NextRequest) {
       updateData.adminNotes = adminNotes;
     }
 
-    const order = await Order.findOneAndUpdate({ orderId }, updateData, { new: true });
+    const order = await Order.findOneAndUpdate({
+      _id: existingOrder._id, orderStatus: existingOrder.orderStatus, paymentStatus: existingOrder.paymentStatus,
+      processedRefundAmount: existingOrder.processedRefundAmount ?? null,
+    }, updateData, { new: true });
+    if (!order) return NextResponse.json({ error: 'Refresh order and retry' }, { status: 409 });
 
     return NextResponse.json({
       success: true,
@@ -307,7 +336,7 @@ export async function DELETE(request: NextRequest) {
     await connectDB();
 
     const session = await getServerSession(authOptions);
-    if (!session) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized - Please sign in' }, { status: 401 });
     }
 
@@ -319,7 +348,7 @@ export async function DELETE(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const { cancellationReason } = body;
 
-    if (!orderId) {
+    if (typeof orderId !== 'string' || !orderId) {
       return NextResponse.json({ error: 'Order ID is required' }, { status: 400 });
     }
 
@@ -360,18 +389,20 @@ export async function DELETE(request: NextRequest) {
     // Preserve PaymentStatus.Paid and track refund separately instead of resetting paid -> pending
     const isPaid = order.paymentStatus === PaymentStatus.Paid;
     const updatedOrder = await Order.findOneAndUpdate(
-      query,
+      { ...query, orderStatus: order.orderStatus, paymentStatus: order.paymentStatus,
+        processedRefundAmount: order.processedRefundAmount ?? null },
       {
         orderStatus: OrderStatus.Cancelled,
         cancelledAt: new Date(),
         cancellationReason: cancellationReason || 'Cancelled by user',
         ...(isPaid
-          ? { refundStatus: 'pending', refundAmount: order.totalAmount }
+          ? { refundStatus: 'pending', refundAmount: order.totalAmount - (order.processedRefundAmount || 0) }
           : {}),
       },
       { new: true }
     );
 
+    if (!updatedOrder) return NextResponse.json({ error: 'Refresh order and retry' }, { status: 409 });
     return NextResponse.json({
       success: true,
       message: 'Order cancelled successfully',

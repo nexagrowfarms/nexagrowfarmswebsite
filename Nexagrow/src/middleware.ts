@@ -14,7 +14,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (token.role !== 'admin') {
+  if (!token.staffId || (token.role !== 'admin' && !token.needsMfa)) {
     return NextResponse.redirect(new URL('/', req.url));
   }
 

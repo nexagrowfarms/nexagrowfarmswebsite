@@ -1,3 +1,4 @@
+import { checkoutTotals } from '@/lib/checkoutTotals';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { PricingUnit } from '@/lib/pricingUnits';
@@ -11,6 +12,7 @@ interface Pricing {
 }
 
 export interface CartItem {
+  lineId: string;
   product: {
     _id: string;
     name: string;
@@ -62,7 +64,8 @@ const addToCart = async ({ productId, quantity, selectedPricing }: {
   return response.json();
 };
 
-const updateCartItem = async ({ productId, quantity }: {
+const updateCartItem = async ({ productId, quantity, lineId }: {
+  lineId: string;
   productId: string;
   quantity: number;
 }) => {
@@ -71,7 +74,7 @@ const updateCartItem = async ({ productId, quantity }: {
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ productId, quantity }),
+    body: JSON.stringify({ productId, quantity, lineId }),
   });
   
   if (!response.ok) {
@@ -81,13 +84,13 @@ const updateCartItem = async ({ productId, quantity }: {
   return response.json();
 };
 
-const removeFromCart = async (productId: string) => {
+const removeFromCart = async ({ productId, lineId }: { productId: string; lineId: string }) => {
   const response = await fetch('/api/cart', {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ productId }),
+    body: JSON.stringify({ productId, lineId }),
   });
   
   if (!response.ok) {
@@ -115,11 +118,11 @@ const clearCart = async () => {
 
 // Custom hook - updated with clear cart functionality
 export const useCart = () => {
-  const { status } = useSession();
+  const { status, data: session } = useSession();
   const queryClient = useQueryClient();
 
   // Always enabled except when explicitly unauthenticated
-  const shouldFetch = status !== 'unauthenticated';
+  const shouldFetch = status === 'authenticated';
 
   // Fetch cart items
   const {
@@ -129,7 +132,7 @@ export const useCart = () => {
     refetch,
     isFetching
   } = useQuery({
-    queryKey: ['cart'],
+    queryKey: ['cart', session?.user.id],
     queryFn: fetchCart,
     enabled: shouldFetch,
     retry: 2,
@@ -185,7 +188,7 @@ export const useCart = () => {
     }, 0);
     
     // Delivery fee: ₹59 if subtotal < ₹1000, else FREE
-    const shippingCost = subtotal >= 1000 ? 0 : 59;
+
     
     // Product-specific GST: each item taxed at its gstPercentage (default 18%)
     const productTax = items.reduce((total: number, item: CartItem) => {
@@ -195,12 +198,7 @@ export const useCart = () => {
       return total + Math.round(itemTotal * gstRate);
     }, 0);
     
-    // 18% GST on delivery fee
-    const deliveryGst = Math.round(shippingCost * 0.18);
-    const tax = productTax + deliveryGst;
-    const totalAmount = subtotal + shippingCost + tax;
-    
-    return { subtotal, shippingCost, tax, productTax, deliveryGst, totalAmount };
+    return checkoutTotals(subtotal, productTax);
   };
 
   return {

@@ -7,8 +7,7 @@
 
 const ANNOUNCEMENTS = [
   '🥳 So many perks await! Membership now LIVE',
-  '⚡ Big Savings Alert! Get 10% OFF on orders above ₹3000 | Use code - NEXA10',
-  '🚚 Enjoy Free Shipping on orders above ₹1499 | Shop Now',
+  '🚚 Enjoy Free Shipping on orders of ₹1,000 or more | Shop Now',
 ];
 
 export default function AnnouncementBar() {

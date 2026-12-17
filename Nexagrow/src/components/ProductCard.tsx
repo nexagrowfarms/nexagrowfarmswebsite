@@ -128,7 +128,7 @@ export default function ProductCard({
         <p className="text-xs mb-1 line-clamp-1" style={{ color: 'var(--leaf-600)' }}>
           {item.description}
         </p>
-        <p className="text-[10px] mb-3 text-gray-500">Incl. of all taxes</p>
+        <p className="text-[10px] mb-3 text-gray-500">GST added at checkout</p>
 
         {hasPricingOptions && (
           <div className="relative mb-3">

@@ -1,5 +1,6 @@
 'use client';
 
+import { useSession } from 'next-auth/react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FiHeart } from 'react-icons/fi';
 import Navbar from '@/components/Navbar';
@@ -17,6 +18,7 @@ type PricingOption = { quantity: number; unit: PricingUnit; price: number; sizeL
 export default function WishlistPage() {
   const { wishlistIds } = useWishlist();
   const { data: products = [] } = useProducts();
+  const { data: session } = useSession();
   const { addToCart } = useCart();
   const [selectedPricing, setSelectedPricing] = useState<Record<string, PricingOption>>({});
   const [dropdownOpen, setDropdownOpen] = useState<Record<string, boolean>>({});
@@ -35,7 +37,9 @@ export default function WishlistPage() {
       defaultQty[p._id] = 1;
       const first = p.pricing?.[0];
       if (first && isValidPricingUnit(String(first.unit))) {
-        defaultPricing[p._id] = first as PricingOption;
+        const saved = sessionStorage.getItem('pack-' + p._id);
+        defaultPricing[p._id] = (p.pricing?.find(pack =>
+          JSON.stringify([pack.quantity, pack.unit, pack.sizeLabel]) === saved) || first) as PricingOption;
       }
     });
     setSelectedPricing((prev) => ({ ...prev, ...defaultPricing }));
@@ -43,7 +47,8 @@ export default function WishlistPage() {
   }, [wishlistProducts]);
 
   const handlePricingSelect = (productId: string) => (pricing: PricingOption) => {
-    setSelectedPricing((prev) => ({ ...prev, [productId]: pricing }));
+    sessionStorage.setItem('pack-' + productId, JSON.stringify([pricing.quantity, pricing.unit, pricing.sizeLabel]));
+    setSelectedPricing(prev => ({ ...prev, [productId]: pricing }));
     setDropdownOpen((prev) => ({ ...prev, [productId]: false }));
   };
 
@@ -62,6 +67,10 @@ export default function WishlistPage() {
 
   const handleAddToCart = async (item: { _id?: string; name: string; pricing?: PricingOption[] }) => {
     if (!item._id) return;
+    if (!session) {
+      window.location.assign('/login?callbackUrl=/wishlist');
+      return;
+    }
     const sel = selectedPricing[item._id];
     const qty = quantities[item._id] ?? 1;
     try {

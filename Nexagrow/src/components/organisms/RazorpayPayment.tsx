@@ -59,7 +59,7 @@ export default function RazorpayPayment({
   onBack,
   onPaymentSuccess,
 }: RazorpayPaymentProps) {
-  const [status, setStatus] = useState<'idle' | 'loading' | 'processing' | 'success' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'pending' | 'loading' | 'processing' | 'success' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [scriptLoaded, setScriptLoaded] = useState(false);
 
@@ -89,6 +89,7 @@ export default function RazorpayPayment({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          totals,
           cartItems: cartItems.map((item) => ({
             productId: item.product._id,
             quantity: item.quantity,
@@ -100,13 +101,17 @@ export default function RazorpayPayment({
       });
 
       const createData = await createRes.json();
+      if (createRes.status === 401) return window.location.assign('/login?callbackUrl=%2Fcheckout');
       if (!createRes.ok) throw new Error(createData.error || 'Failed to create order');
 
       const { orderId, amount: serverAmountPaise, currency: serverCurrency } = createData;
 
+      if (serverCurrency !== 'INR' || serverAmountPaise !== Math.round(totals.totalAmount * 100)) {
+        throw new Error('Quote changed. Refresh your cart and confirm the new total.');
+      }
       const options = {
         key: razorpayKey,
-        amount: Number(serverAmountPaise) || Math.round(totals.totalAmount * 100),
+        amount: serverAmountPaise,
         currency: serverCurrency || 'INR',
         name: BRAND.paymentName,
         order_id: orderId,
@@ -138,13 +143,17 @@ export default function RazorpayPayment({
 
             const verifyData = await verifyRes.json();
 
+            if (verifyRes.status === 401) return window.location.assign('/login?callbackUrl=%2Fmy-orders');
             if (!verifyRes.ok) throw new Error(verifyData.error || 'Payment verification failed');
 
+            if (verifyData.cancelled) return window.location.assign('/my-orders');
+            if (verifyData.pending) return setStatus('pending');
+            if (!verifyData.success) throw new Error('Payment could not be confirmed');
             setStatus('success');
             onPaymentSuccess();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Verification failed');
-            setStatus('error');
+          } catch {
+            // A callback failure can still be followed by a successful capture.
+            setStatus('pending');
           }
         },
       };
@@ -156,12 +165,11 @@ export default function RazorpayPayment({
         setStatus('error');
       });
       rzp.open();
-      setStatus('idle');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to initiate payment');
       setStatus('error');
     }
-  }, [razorpayKey, totals.totalAmount, userEmail, shippingAddress, cartItems, onPaymentSuccess]);
+  }, [razorpayKey, totals, userEmail, shippingAddress, cartItems, onPaymentSuccess]);
 
   return (
     <>
@@ -172,6 +180,7 @@ export default function RazorpayPayment({
       <div className="space-y-6">
         <div className="flex items-center space-x-4">
           <button
+            disabled={status === 'pending' || status === 'processing'}
             onClick={onBack}
             className="p-2 hover:bg-gray-100 rounded-full transition-colors"
           >
@@ -200,7 +209,10 @@ export default function RazorpayPayment({
               </div>
             )}
 
-            {status !== 'success' && (
+            {status === 'pending' && (
+              <p role="status">Payment is awaiting confirmation. Please don’t pay again. <a className="underline" href="/my-orders">Check My Orders</a></p>
+            )}
+            {status !== 'success' && status !== 'pending' && (
               <>
                 <div className="flex items-center gap-3 mb-4">
                   <CreditCard className="w-8 h-8" style={{ color: 'var(--leaf-600)' }} />

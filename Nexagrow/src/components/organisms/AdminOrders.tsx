@@ -37,7 +37,9 @@ interface Order {
   userEmail: string;
   items: OrderItem[];
   shippingAddress: ShippingAddress;
-  orderStatus: 'confirmed' | 'delivered' | 'cancelled';
+  orderStatus: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
+  refundStatus?: string;
+  processedRefundAmount?: number;
   paymentStatus: 'pending' | 'paid';
   paymentMethod: 'cash_on_delivery' | 'razorpay';
   subtotal: number;
@@ -59,7 +61,10 @@ interface OrderStats {
   confirmedOrders: number;
   deliveredOrders: number;
   cancelledOrders: number;
-  totalRevenue: number;
+  totalOrderValue: number;
+  collectedRevenue: number;
+  pendingRefunds: number;
+  refunded: number;
 }
 
 interface OrdersResponse {
@@ -91,7 +96,8 @@ export default function AdminOrders(): React.JSX.Element {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showModal, setShowModal] = useState<boolean>(false);
 
-  const statusColors: Record<'confirmed' | 'delivered' | 'cancelled', string> = {
+  const statusColors: Record<'pending' | 'confirmed' | 'delivered' | 'cancelled', string> = {
+    pending: 'bg-yellow-100 text-yellow-900',
     confirmed: 'bg-blue-100 text-blue-800',
     delivered: 'bg-green-100 text-green-800',
     cancelled: 'bg-red-100 text-red-800'
@@ -397,8 +403,11 @@ export default function AdminOrders(): React.JSX.Element {
                 <DollarSign className="w-6 h-6" style={{ color: 'var(--leaf-600)' }} />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Total Revenue</p>
-                <p className="text-2xl font-semibold text-gray-900">{formatCurrency(stats.totalRevenue || 0)}</p>
+                <p className="text-sm font-medium text-gray-600">Gross collections</p>
+                <p className="text-2xl font-semibold text-gray-900">{formatCurrency(stats.collectedRevenue || 0)}</p>
+                <p>Active order value {formatCurrency(stats.totalOrderValue || 0)}</p>
+                <p>Pending refunds {formatCurrency(stats.pendingRefunds || 0)}</p>
+                <p>Refunded {formatCurrency(stats.refunded || 0)}</p>
               </div>
             </div>
           </div>
@@ -477,6 +486,7 @@ export default function AdminOrders(): React.JSX.Element {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <select
+                        disabled={order.paymentMethod !== 'cash_on_delivery' || order.paymentStatus === 'paid' || order.orderStatus === 'cancelled'}
                         value={order.paymentStatus}
                         onChange={(e) => updatePaymentStatus(order.orderId, e.target.value as PaymentStatusType)}
                         className={`text-xs font-medium px-2 py-1 rounded-full border-0 focus:ring-2 focus:ring-leaf-500 ${paymentStatusColors[order.paymentStatus]}`}
@@ -484,15 +494,21 @@ export default function AdminOrders(): React.JSX.Element {
                         <option value="pending">Pending</option>
                         <option value="paid">Paid</option>
                       </select>
+                      {order.refundStatus === 'pending' && <p>Refund pending</p>}
+                      {!!order.processedRefundAmount && <p>Refunded {formatCurrency(order.processedRefundAmount)}</p>}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <select
+                        disabled={order.orderStatus === 'cancelled'}
                         value={order.orderStatus}
                         onChange={(e) => updateOrderStatus(order.orderId, e.target.value as 'confirmed' | 'delivered' | 'cancelled')}
                         className={`text-xs font-medium px-2 py-1 rounded-full border-0 focus:ring-2 focus:ring-leaf-500 ${statusColors[order.orderStatus]}`}
                       >
-                        <option value="confirmed">Confirmed</option>
-                        <option value="delivered">Delivered</option>
+                        {order.orderStatus === 'pending' && <option value="pending">Awaiting capture</option>}
+                        {(order.paymentMethod === 'cash_on_delivery' || order.paymentStatus === 'paid') && <>
+                          <option value="confirmed">Confirmed</option>
+                          <option value="delivered">Delivered</option>
+                        </>}
                         <option value="cancelled">Cancelled</option>
                       </select>
                     </td>
@@ -682,18 +698,23 @@ export default function AdminOrders(): React.JSX.Element {
                     <div className="flex items-center gap-2">
                       <label className="text-sm font-medium">Order Status:</label>
                       <select
+                        disabled={selectedOrder.orderStatus === 'cancelled'}
                         value={selectedOrder.orderStatus}
                         onChange={(e) => updateOrderStatus(selectedOrder.orderId, e.target.value as 'confirmed' | 'delivered' | 'cancelled')}
                         className="border border-gray-300 rounded-md px-3 py-1 text-sm focus:ring-2 focus:ring-leaf-500"
                       >
-                        <option value="confirmed">Confirmed</option>
-                        <option value="delivered">Delivered</option>
+                        {selectedOrder.orderStatus === 'pending' && <option value="pending">Awaiting capture</option>}
+                        {(selectedOrder.paymentMethod === 'cash_on_delivery' || selectedOrder.paymentStatus === 'paid') && <>
+                          <option value="confirmed">Confirmed</option>
+                          <option value="delivered">Delivered</option>
+                        </>}
                         <option value="cancelled">Cancelled</option>
                       </select>
                     </div>
                     <div className="flex items-center gap-2">
                       <label className="text-sm font-medium">Payment Status:</label>
                       <select
+                        disabled={selectedOrder.paymentMethod !== 'cash_on_delivery' || selectedOrder.paymentStatus === 'paid' || selectedOrder.orderStatus === 'cancelled'}
                         value={selectedOrder.paymentStatus}
                         onChange={(e) => updatePaymentStatus(selectedOrder.orderId, e.target.value as PaymentStatusType)}
                         className="border border-gray-300 rounded-md px-3 py-1 text-sm focus:ring-2 focus:ring-leaf-500"

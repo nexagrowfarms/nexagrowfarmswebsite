@@ -2,6 +2,7 @@ import { Schema, model, models } from 'mongoose';
 import { PRICING_UNITS } from '@/lib/pricingUnits';
 
 export enum OrderStatus {
+  Pending = "pending",
   Confirmed = "confirmed",
   Delivered = "delivered",
   Cancelled = "cancelled"
@@ -59,6 +60,7 @@ export interface IOrder {
   currency?: string;
   refundStatus?: 'none' | 'pending' | 'refunded';
   refundAmount?: number;
+  processedRefundAmount?: number;
   subtotal: number; // Sum of all item totals
   shippingCost: number;
   tax: number;
@@ -151,6 +153,7 @@ const OrderSchema = new Schema<IOrder>({
   currency: { type: String, default: 'INR' },
   refundStatus: { type: String, enum: ['none', 'pending', 'refunded'], default: 'none' },
   refundAmount: { type: Number, default: 0 },
+  processedRefundAmount: Number,
   subtotal: { type: Number, required: true },
   shippingCost: { type: Number, required: true, default: 0 },
   tax: { type: Number, required: true, default: 0 },

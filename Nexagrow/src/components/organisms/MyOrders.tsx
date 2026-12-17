@@ -37,7 +37,8 @@ interface Order {
   userEmail: string;
   items: OrderItem[];
   shippingAddress: ShippingAddress;
-  orderStatus: 'confirmed' | 'delivered' | 'cancelled';
+  orderStatus: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
+  refundStatus?: string;
   paymentStatus: 'pending' | 'paid';
   paymentMethod: 'cash_on_delivery' | 'razorpay';
   subtotal: number;
@@ -88,6 +89,7 @@ export default function MyOrders(): React.JSX.Element {
   const [orderToCancel, setOrderToCancel] = useState<string | null>(null);
 
   const statusConfig = {
+    pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock },
     confirmed: { color: 'bg-blue-100 text-blue-800', icon: Clock },
     delivered: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
     cancelled: { color: 'bg-red-100 text-red-800', icon: XCircle }
@@ -371,6 +373,7 @@ export default function MyOrders(): React.JSX.Element {
                       <p className="text-xs text-gray-500 uppercase tracking-wide">Payment Status</p>
                       <span className={`inline-block px-2 py-1 rounded text-xs font-medium ${paymentStatusConfig[order.paymentStatus].color}`}>
                         {paymentStatusConfig[order.paymentStatus].text}
+                        {order.refundStatus && order.refundStatus !== 'none' && ' · Refund ' + order.refundStatus}
                       </span>
                     </div>
                     <div>
@@ -417,7 +420,7 @@ export default function MyOrders(): React.JSX.Element {
                         <Eye className="w-4 h-4" />
                         View Details
                       </button>
-                      {order.orderStatus === 'confirmed' && (
+                      {(order.orderStatus === 'confirmed' || order.orderStatus === 'pending') && (
                         <button
                           onClick={() => cancelOrder(order.orderId)}
                           className="text-red-600 hover:text-red-800 text-sm font-medium flex items-center gap-1"

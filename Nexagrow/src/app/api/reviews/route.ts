@@ -4,6 +4,7 @@ import Review from '@/models/Review';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import mongoose from 'mongoose';
+import User from '@/lib/User';
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,8 +24,8 @@ export async function GET(req: NextRequest) {
         _id: r._id,
         userName:
           typeof r.userName === 'string' && r.userName.includes('@')
-            ? 'Verified Customer'
-            : r.userName || 'Verified Customer',
+            ? 'Customer'
+            : r.userName || 'Customer',
         rating: r.rating,
         comment: r.comment,
         createdAt: r.createdAt,
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
+    if (!session?.user?.id || !session.user.email) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -60,14 +61,16 @@ export async function POST(req: NextRequest) {
 
     await connectDB();
 
+    const author = await User.findOne({ email: session.user.email }).select('_id');
+    if (!author) return NextResponse.json({ message: 'Sign in again' }, { status: 401 });
     const safeUserName =
       session.user.name && !session.user.name.includes('@')
         ? session.user.name.trim()
-        : 'Verified Customer';
+        : 'Customer';
 
     const review = await Review.create({
       productId,
-      userId: session.user.id,
+      userId: author._id,
       userName: safeUserName,
       rating: typeof rating === 'number' ? rating : undefined,
       comment: comment.trim(),

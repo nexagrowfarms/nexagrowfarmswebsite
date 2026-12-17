@@ -46,6 +46,7 @@ export async function GET(
       const fallbackItem = {
         _id: id,
         ...DEFAULT_PRODUCTS[idx],
+        isUnavailable: true,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -62,6 +63,7 @@ export async function GET(
         return NextResponse.json({
           _id: id,
           ...DEFAULT_PRODUCTS[idx],
+        isUnavailable: true,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         }, { status: 200 });

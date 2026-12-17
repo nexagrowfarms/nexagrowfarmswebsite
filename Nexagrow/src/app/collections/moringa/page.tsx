@@ -1,5 +1,6 @@
 "use client";
 
+import { useSession } from 'next-auth/react';
 import { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import type { IProduct } from "../../../models/Product";
@@ -33,6 +34,7 @@ export default function MoringaCollection() {
   const [dropdownOpen, setDropdownOpen] = useState<{[key: string]: boolean}>({});
   const [quantities, setQuantities] = useState<{[key: string]: number}>({});
   const [loading, setLoading] = useState(true);
+  const { data: session } = useSession();
   const { addToCart } = useCart();
 
   useEffect(() => {
@@ -56,7 +58,9 @@ export default function MoringaCollection() {
           if (product._id) {
             defaultQuantities[product._id] = 1;
             if (product.pricing && product.pricing.length > 0) {
-              defaultPricing[product._id] = product.pricing[0];
+              const saved = sessionStorage.getItem('pack-' + product._id);
+        defaultPricing[product._id] = product.pricing.find(p =>
+          JSON.stringify([p.quantity, p.unit, p.sizeLabel]) === saved) || product.pricing[0];
             }
           }
         });
@@ -90,6 +94,7 @@ export default function MoringaCollection() {
   }, [items, activeCategory]);
 
   const handlePricingSelect = (productId: string) => (pricing: Pricing) => {
+    sessionStorage.setItem('pack-' + productId, JSON.stringify([pricing.quantity, pricing.unit, pricing.sizeLabel]));
     setSelectedPricing(prev => ({ ...prev, [productId]: pricing }));
     setDropdownOpen(prev => ({ ...prev, [productId]: false }));
   };
@@ -110,6 +115,10 @@ export default function MoringaCollection() {
 
   const handleAddToCart = async (item: IProduct) => {
     if (!item._id) return;
+    if (!session) {
+      window.location.assign('/login?callbackUrl=/collections/moringa');
+      return;
+    }
     const selected = selectedPricing[item._id];
     const qty = quantities[item._id] ?? 1;
     try {

@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import type { PricingUnit } from '@/lib/pricingUnits';
 
 interface Pricing {
+  sizeLabel?: string;
   quantity: number;
   unit: PricingUnit;
   price: number;
@@ -66,14 +67,17 @@ export default function TopPicksForYou() {
     const defaultPricing: { [key: string]: Pricing } = {};
     filteredItems.forEach((product) => {
       if (product._id && product.pricing && product.pricing.length > 0) {
-        defaultPricing[product._id] = product.pricing[0];
+        const saved = sessionStorage.getItem('pack-' + product._id);
+        defaultPricing[product._id] = product.pricing.find(p =>
+          JSON.stringify([p.quantity, p.unit, p.sizeLabel]) === saved) || product.pricing[0];
       }
     });
     setSelectedPricing((prev) => ({ ...prev, ...defaultPricing }));
   }, [filteredItems]);
 
   const handlePricingSelect = (productId: string, pricing: Pricing) => {
-    setSelectedPricing((prev) => ({ ...prev, [productId]: pricing }));
+    sessionStorage.setItem('pack-' + productId, JSON.stringify([pricing.quantity, pricing.unit, pricing.sizeLabel]));
+    setSelectedPricing(prev => ({ ...prev, [productId]: pricing }));
     setDropdownOpen((prev) => ({ ...prev, [productId]: false }));
   };
 

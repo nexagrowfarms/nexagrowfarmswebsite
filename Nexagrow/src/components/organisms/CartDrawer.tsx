@@ -117,7 +117,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
   // Get suggested products from combined data (excluding items already in cart)
   const cartProductIds = cart.map(item => item.product._id);
   const suggestedProducts = allProducts
-    .filter(product => !cartProductIds.includes(product._id))
+    .filter(product => !product._id.startsWith('seed-product-') && !cartProductIds.includes(product._id))
     .slice(0, 5);
 
   // Auto-slide effect for suggestions
@@ -148,7 +148,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
     try {
       // Get the product data to determine type and pricing
       const product = suggestedProducts.find(p => p._id === productId);
-      if (!product) {
+      if (!product || productId.startsWith('seed-product-')) {
         console.error('Product not found in suggestions');
         return;
       }
@@ -189,8 +189,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
       );
       const currentQuantity = currentItem?.quantity || 1;
       const key = lineId || productId;
-      await removeFromCart(productId, lineId);
-      await addToCart(productId, currentQuantity, newPricing);
+      await updateQuantity(productId, currentQuantity, lineId, newPricing);
       setEditingSize(prev => ({ ...prev, [key]: false }));
     } catch (error) {
       console.error('Error changing size:', error);

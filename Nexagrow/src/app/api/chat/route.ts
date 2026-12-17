@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHmac } from 'node:crypto';
+import { ChatLimit } from '@/models/ChatLimit';
+import { connectDB } from '@/lib/db';
 import { BRAND } from '@/lib/brand';
 
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
 const BRAND_SYSTEM_PROMPT = `You are the friendly support assistant for ${BRAND.name}, an organic moringa and wellness brand. You help with:
 - Product info: moringa powder, oil, capsules, leaves
-- Orders, shipping, discounts (e.g. NEXA10 for 10% off, free shipping above ₹1499)
+- Orders, shipping, free shipping on subtotals of ₹1,000 or more. Do not promise discounts.
 - Farm-to-table story, quality, and organic practices
 Keep replies concise, helpful, and on-brand. If you don't know something, suggest they contact the team or visit the contact page.`;
 
@@ -13,24 +16,22 @@ const MAX_MESSAGE_LENGTH = 500;
 const MAX_HISTORY_ITEMS = 8;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 20;
-const chatRateBucket = new Map<string, number[]>();
 
 function redactPII(text: string): string {
-  return text
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
-    .replace(/\b(?:\+?91[-\s]?)?[6-9]\d{9}\b/g, '[redacted-phone]');
+  return text.normalize('NFKC')
+    .replace(/[A-Z0-9._%+-]+\s*@\s*[A-Z0-9.-]+\s*\.\s*[A-Z]{2,}/gi, '[redacted-email]')
+    .replace(/\+?(?:\d[\s().-]*){9,18}\d/g, '[redacted-phone]');
 }
 
-function isRateLimited(key: string): boolean {
-  const now = Date.now();
-  const timestamps = (chatRateBucket.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
-  if (timestamps.length >= RATE_LIMIT_MAX) {
-    chatRateBucket.set(key, timestamps);
-    return true;
-  }
-  timestamps.push(now);
-  chatRateBucket.set(key, timestamps);
-  return false;
+async function isRateLimited(key: string) {
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret || !await connectDB()) return true;
+  const window = Math.floor(Date.now() / RATE_WINDOW_MS);
+  const _id = createHmac('sha256', secret).update(window + ':' + key).digest('hex');
+  const bucket = await ChatLimit.findOneAndUpdate({ _id }, {
+    $inc: { count: 1 }, $setOnInsert: { createdAt: new Date() },
+  }, { upsert: true, new: true });
+  return bucket.count > RATE_LIMIT_MAX;
 }
 
 export async function POST(req: NextRequest) {
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
     }
 
     const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'global';
-    if (isRateLimited(clientIp)) {
+    if (await isRateLimited(clientIp)) {
       return NextResponse.json(
         { error: 'Too many requests. Please wait a minute before trying again.' },
         { status: 429 }
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
 
     const errText = await res.text();
     if (!res.ok) {
-      console.error('Gemini API error:', res.status, errText);
+      console.error('Gemini API error:', res.status);
       let errMessage = 'Could not get a response';
       try {
         const errJson = JSON.parse(errText);
@@ -121,7 +122,7 @@ export async function POST(req: NextRequest) {
             /quota|billing|rate.limit|rate_limit|resource_exhausted/i.test(msg);
           errMessage = isQuotaOrRateLimit
             ? 'Our chat is temporarily at capacity. Please try again in a minute or contact us via the Contact page.'
-            : msg;
+            : errMessage;
         }
       } catch {
         // use default
@@ -138,17 +139,11 @@ export async function POST(req: NextRequest) {
     }
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     if (!text) {
-      const blockReason = data?.candidates?.[0]?.finishReason ?? data?.candidates?.[0]?.content?.parts?.[0];
-      console.error('Gemini empty text:', JSON.stringify(data));
-      return NextResponse.json(
-        { error: blockReason ? `Assistant blocked or empty: ${JSON.stringify(blockReason)}` : 'No response from assistant' },
-        { status: 502 }
-      );
+      return NextResponse.json({ error: 'No response from assistant' }, { status: 502 });
     }
 
     return NextResponse.json({ text });
-  } catch (e) {
-    console.error('Chat API error:', e);
+  } catch {
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 });
   }
 }

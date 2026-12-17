@@ -38,3 +38,13 @@ The UI follows **Atomic Design** for clean, maintainable component structure:
 
 See `src/components/ARCHITECTURE.md` for full documentation.
 
+
+
+## Checkout and staff configuration
+
+Use a separate MongoDB database and Razorpay test keys for preview. Run `npm test` for synthetic regressions. The tests mock persistence and external services.
+
+* Configure a separate `RAZORPAY_WEBHOOK_SECRET` and subscribe `/api/razorpay/webhook` to `payment.captured` and `refund.processed`. Enable capture in Razorpay. The app records refunds and does not initiate them.
+* Check for duplicate payment IDs before enabling payments. Verify a sparse unique index on `orders.razorpayPaymentId` and a TTL index on `chatlimits.createdAt` of 120 seconds. Review historical paid records against Razorpay before dispatch.
+* Staff access requires a stored admin role, verified email and a second factor. Set server-only `ADMIN_TOTP_KEYS` to a JSON object mapping each staff MongoDB user ID to an independent 32-character uppercase Base32 secret. Provision the same key securely in that person's authenticator (SHA-1, six digits, 30 seconds). Sign in again and open `/admin`. A successful verification lasts eight hours. Missing keys disable staff access.
+* OAuth sign-in requires a verified email claim and a matching provider. Existing users with a different sign-in provider must use their original method.

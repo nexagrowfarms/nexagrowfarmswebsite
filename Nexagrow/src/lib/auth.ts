@@ -8,15 +8,7 @@ import User, { IUser, UserRole } from "./User";
 
 import bcrypt from "bcryptjs";
 
-export function isAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  const normalized = email.trim().toLowerCase();
-  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return adminEmails.includes(normalized);
-}
+import { staffKey, verifyStaffCode } from './staffMfa';
 
 // Extend the Session, User, and JWT types to include id and role
 declare module "next-auth" {
@@ -27,6 +19,8 @@ declare module "next-auth" {
       email?: string | null;
       image?: string | null;
       role?: UserRole;
+      needsMfa?: boolean;
+      staffId?: string;
     };
   }
 
@@ -37,6 +31,9 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
+    staffId?: string;
+    needsMfa?: boolean;
+    mfaUntil?: number;
     id?: string;
     role?: UserRole;
   }
@@ -131,9 +128,7 @@ export const authOptions: AuthOptions = {
         password: { label: "Password", type: "password", placeholder: "password" },
       },
       async authorize(credentials) {
-        console.log("[Auth] authorize called", { email: credentials?.email ? "***" : undefined });
         if (!credentials?.email || !credentials?.password) {
-          console.log("[Auth] Missing email or password");
           return null;
         }
         try {
@@ -142,27 +137,21 @@ export const authOptions: AuthOptions = {
             email: credentials.email.toLowerCase().trim(),
           }).lean<IUser | null>();
           if (!user) {
-            console.log("[Auth] No user found for email");
             return null;
           }
           if (!user?.password) {
-            console.log("[Auth] User has no password (OAuth-only account?)");
             return null;
           }
           const ok = await bcrypt.compare(credentials.password, user.password);
           if (!ok) {
-            console.log("[Auth] Password mismatch");
             return null;
           }
-          console.log("[Auth] Credentials valid, returning user id:", user._id);
-          const role: UserRole =
-            user.role === "admin" && user.emailVerified === true ? "admin" : "user";
           return {
             id: String(user._id),
             email: user.email,
             name: user.name ?? user.email,
             image: user.image ?? null,
-            role,
+            role: "user",
           };
         } catch (err) {
           console.error("[Auth] authorize error", err);
@@ -173,63 +162,67 @@ export const authOptions: AuthOptions = {
   ],
   callbacks: {
     async signIn({ user, account, profile }) {
-      if (account?.provider === "google" || account?.provider === "yahoo") {
-        const emailVerified = (profile as { email_verified?: boolean } | undefined)?.email_verified;
-        if (account.provider === "google" && emailVerified !== true) {
-          return false;
+      if (account?.provider === 'credentials') return true;
+      if (!user.email || !account || !['google', 'yahoo'].includes(account.provider) ||
+          (profile as { email_verified?: boolean } | undefined)?.email_verified !== true || !account.providerAccountId) return false;
+      try {
+        if (!await connectDB()) return false;
+        const email = user.email.toLowerCase().trim();
+        const existing = await User.findOne({ email }).lean<IUser | null>();
+        const providerSubject = account.providerAccountId;
+        if (!existing) {
+          await User.create({ email, providerSubject, name: user.name, image: user.image,
+            provider: account.provider, emailVerified: true, role: 'user' });
+          return true;
         }
-        if (emailVerified === false) {
-          return false;
-        }
-        if (user?.email) {
-          try {
-            await connectDB();
-            const normalizedEmail = user.email.toLowerCase().trim();
-            const existing = await User.findOne({ email: normalizedEmail }).lean<IUser | null>();
-            if (!existing) {
-              await User.create({
-                email: normalizedEmail,
-                name: user.name ?? null,
-                image: user.image ?? null,
-                provider: account.provider,
-                emailVerified: true,
-                role: isAdminEmail(normalizedEmail) ? "admin" : "user",
-              });
-            } else if (!existing.emailVerified && existing.provider === account.provider) {
-              await User.updateOne({ _id: existing._id }, { $set: { emailVerified: true } });
-            }
-          } catch (err) {
-            console.error("[Auth] Failed to persist OAuth user", err);
-          }
-        }
+        if (existing.provider !== account.provider) return false;
+        const linked = await User.updateOne({
+          _id: existing._id, provider: account.provider,
+          $or: [{ providerSubject: null }, { providerSubject }],
+        }, { $set: { providerSubject, emailVerified: true } });
+        return linked.matchedCount === 1;
+      } catch {
+        return false;
       }
-      return true;
     },
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, trigger, session }) {
+      token.role = 'user';
+      token.needsMfa = false;
       if (user) {
         token.id = user.id;
+        token.sub = user.id;
+        delete token.mfaUntil;
+        delete token.staffId;
       }
       const email = (user?.email ?? token.email)?.toLowerCase().trim();
-      if (email) {
-        try {
-          await connectDB();
-          const dbUser = await User.findOne({ email })
-            .select("role emailVerified provider")
-            .lean<{ role?: UserRole; emailVerified?: boolean; provider?: string } | null>();
-          const isVerified = dbUser?.emailVerified === true || (dbUser?.provider && dbUser.provider !== "credentials");
-          token.role = dbUser?.role === "admin" && isVerified ? "admin" : "user";
-        } catch {
-          token.role = "user";
+      try {
+        if (!email || !await connectDB()) throw new Error();
+        const dbUser = await User.findOne({ email, role: 'admin', emailVerified: true })
+          .select('provider providerSubject').lean<IUser | null>();
+        if (!dbUser) throw new Error();
+        const id = String(dbUser._id);
+        if (account && (account.provider === 'credentials' ? user.id === id :
+            account.provider === dbUser.provider && account.providerAccountId === dbUser.providerSubject)) {
+          token.staffId = id;
         }
-      } else {
-        token.role = "user";
+        const key = staffKey(id);
+        if (token.staffId !== id || !key) throw new Error();
+        if (trigger === 'update' && await verifyStaffCode(id, key, session?.code)) {
+          token.mfaUntil = Date.now() + 8 * 3600000;
+        }
+        if ((token.mfaUntil ?? 0) > Date.now()) token.role = 'admin';
+        else token.needsMfa = true;
+      } catch {
+        delete token.mfaUntil;
+        delete token.staffId;
       }
-      if (account?.provider === "credentials" && user?.id) token.sub = user.id;
       return token;
     },
     async session({ session, token }) {
       if (session?.user) {
         session.user.id = (token.sub ?? token.id) as string;
+        session.user.needsMfa = token.needsMfa;
+        session.user.staffId = token.staffId;
         session.user.role = token.role ?? "user";
       }
       return session;

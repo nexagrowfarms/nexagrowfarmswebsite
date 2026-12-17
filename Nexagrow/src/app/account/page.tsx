@@ -36,7 +36,7 @@ interface Order {
   userEmail: string;
   items: OrderItem[];
   shippingAddress: ShippingAddress;
-  orderStatus: 'confirmed' | 'delivered' | 'cancelled';
+  orderStatus: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
   paymentStatus: 'pending' | 'paid';
   paymentMethod: 'cash_on_delivery' | 'razorpay';
   subtotal: number;
@@ -71,6 +71,7 @@ export default function MyAccount(): React.JSX.Element {
   const [totalOrders, setTotalOrders] = useState<number>(0);
 
   const statusConfig = {
+    pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock },
     confirmed: { color: 'bg-blue-100 text-blue-800', icon: Clock },
     delivered: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
     cancelled: { color: 'bg-red-100 text-red-800', icon: XCircle }

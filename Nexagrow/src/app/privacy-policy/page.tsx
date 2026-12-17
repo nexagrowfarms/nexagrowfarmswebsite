@@ -12,8 +12,14 @@ export default function PrivacyPolicyPage() {
           {BRAND.name} respects your privacy. This policy outlines how we collect, use, and protect your personal information.
         </p>
         <p className="text-gray-600 mb-6">
-          We collect information you provide when placing orders, subscribing to our newsletter, or contacting us.
+          We collect information you provide when placing orders or contacting us.
           Your data is used to process orders, improve our services, and communicate with you. We do not sell your personal information.
+        </p>
+        <p className="text-gray-600 mb-6">
+          Our optional chat sends your message and up to eight recent messages to Google Gemini to generate replies.
+          We filter common email addresses and phone numbers, but the filter can miss details.
+          Please leave out personal, payment and order information. We use a hashed network identifier
+          to limit chat requests and schedule its deletion after two minutes.
         </p>
         <Link href="/" className="inline-block font-medium" style={{ color: 'var(--leaf-600)' }}>
           ← Back to Home

@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { CartItem } from '@/hooks/useCart';
-import axios from 'axios';
+
 import { formatPricingDisplayLabel } from '@/lib/pricingDisplay';
 
 export interface ShippingAddress {
@@ -163,28 +163,6 @@ export default function CheckoutForm({
     return Object.keys(newErrors).length === 0;
   };
 
-  // ✅ CLEAR CART FUNCTION
-  const clearCart = async () => {
-    try {
-      console.log('🗑️ Clearing cart after successful COD order...');
-      const response = await axios.post('/api/cart/clear', {}, {
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        timeout: 10000, // 10 second timeout
-      });
-
-      if (response.status === 200 && response.data.success) {
-        console.log('✅ Cart cleared successfully after COD order');
-      } else {
-        console.warn('⚠️ Cart clearing returned unexpected response:', response.data);
-      }
-    } catch (error) {
-      console.error('❌ Error clearing cart after COD order:', error);
-      // Don't fail the success flow if cart clearing fails
-    }
-  };
-
   const handlePaymentMethodChange = (method: 'cod' | 'razorpay') => {
     setPaymentMethod(method);
     
@@ -259,14 +237,6 @@ export default function CheckoutForm({
         notes: '' // Add notes field if needed
       };
 
-      console.log('📦 COD Order Data Being Sent:', {
-        userEmail: orderData.userEmail,
-        shippingAddress: orderData.shippingAddress,
-        paymentMethod: orderData.paymentMethod,
-        cartItemsCount: orderData.cartItems.length,
-        totals: orderData.totals
-      });
-
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: {
@@ -275,26 +245,17 @@ export default function CheckoutForm({
         body: JSON.stringify(orderData),
       });
 
+      if (response.status === 401) return window.location.assign('/login?callbackUrl=%2Fcheckout');
       const result = await response.json();
 
       if (response.ok && result.success) {
-        console.log('🎉 COD Order placed successfully!', {
-          orderId: result.order?.orderId,
-          totalAmount: result.order?.totalAmount
-        });
-
-        // ✅ CLEAR CART AFTER SUCCESSFUL COD ORDER
-        await clearCart();
-
         setOrderResult(result.order);
         setShowSuccessModal(true);
       } else {
-        console.error('COD Order placement failed:', result);
         setAlertMessage('Failed to place order: ' + (result.error || 'Unknown error'));
         setShowAlertModal(true);
       }
-    } catch (error) {
-      console.error('Error placing COD order:', error);
+    } catch {
       setAlertMessage('Failed to place order. Please try again.');
       setShowAlertModal(true);
     } finally {
@@ -531,47 +492,9 @@ export default function CheckoutForm({
               Items: {cartItems.length} &nbsp; Qty: {cartItems.reduce((s, i) => s + i.quantity, 0)} &nbsp; ₹{calculatedTotals.subtotal.toFixed(2)}
             </p>
 
-            {/* GST Breakup Details (Amount INR) */}
-            <div className="mb-4">
-              <p className="text-xs font-semibold text-gray-600 mb-2">&lt;&#8212;&#8212; GST Breakup Details &#8212;&#8212;&gt; (Amount INR)</p>
-              <div className="overflow-x-auto">
-              <table className="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
-                <thead>
-                  <tr className="bg-gray-50 text-left">
-                    <th className="py-1.5 px-2 font-semibold text-gray-700 border-b w-12">#</th>
-                    <th className="py-1.5 px-2 font-semibold text-gray-700 border-b text-right">Taxable Amt</th>
-                    <th className="py-1.5 px-2 font-semibold text-gray-700 border-b text-right">CGST</th>
-                    <th className="py-1.5 px-2 font-semibold text-gray-700 border-b text-right">SGST</th>
-                    <th className="py-1.5 px-2 font-semibold text-gray-700 border-b text-right">Total Amt</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-gray-100">
-                    <td className="py-1.5 px-2">1</td>
-                    <td className="py-1.5 px-2 text-right">₹{calculatedTotals.subtotal.toFixed(2)}</td>
-                    <td className="py-1.5 px-2 text-right">₹{((calculatedTotals.productTax || 0) / 2).toFixed(2)}</td>
-                    <td className="py-1.5 px-2 text-right">₹{((calculatedTotals.productTax || 0) / 2).toFixed(2)}</td>
-                    <td className="py-1.5 px-2 text-right">₹{(calculatedTotals.subtotal + (calculatedTotals.productTax || 0)).toFixed(2)}</td>
-                  </tr>
-                  {calculatedTotals.shippingCost > 0 && calculatedTotals.deliveryGst !== undefined && (
-                    <tr className="border-b border-gray-100">
-                      <td className="py-1.5 px-2">2</td>
-                      <td className="py-1.5 px-2 text-right">₹{calculatedTotals.shippingCost.toFixed(2)} (Delivery)</td>
-                      <td className="py-1.5 px-2 text-right">₹{((calculatedTotals.deliveryGst || 0) / 2).toFixed(2)}</td>
-                      <td className="py-1.5 px-2 text-right">₹{((calculatedTotals.deliveryGst || 0) / 2).toFixed(2)}</td>
-                      <td className="py-1.5 px-2 text-right">₹{(calculatedTotals.shippingCost + (calculatedTotals.deliveryGst || 0)).toFixed(2)}</td>
-                    </tr>
-                  )}
-                  <tr className="bg-gray-50 font-semibold">
-                    <td className="py-1.5 px-2">T:</td>
-                    <td className="py-1.5 px-2 text-right">₹{(calculatedTotals.subtotal + calculatedTotals.shippingCost).toFixed(2)}</td>
-                    <td className="py-1.5 px-2 text-right">₹{((calculatedTotals.tax || 0) / 2).toFixed(2)}</td>
-                    <td className="py-1.5 px-2 text-right">₹{((calculatedTotals.tax || 0) / 2).toFixed(2)}</td>
-                    <td className="py-1.5 px-2 text-right">₹{calculatedTotals.totalAmount.toFixed(2)}</td>
-                  </tr>
-                </tbody>
-              </table>
-              </div>
+            <div className="text-sm">
+              <p>Product GST ₹{calculatedTotals.productTax.toFixed(2)}</p>
+              <p>Delivery GST ₹{calculatedTotals.deliveryGst.toFixed(2)}</p>
             </div>
 
             {/* Shipping & Total */}

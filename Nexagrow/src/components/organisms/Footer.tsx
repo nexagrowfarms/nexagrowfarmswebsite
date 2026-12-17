@@ -1,49 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+
 import Image from 'next/image';
 import Link from 'next/link';
 import { MapPin, Mail, Phone } from 'lucide-react';
 import { BRAND } from '@/lib/brand';
 
 const Footer = () => {
-  const [email, setEmail] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [newsletterMsg, setNewsletterMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  const handleNewsletterSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = email.trim();
-    if (!trimmed) return;
-    setSubmitting(true);
-    setNewsletterMsg(null);
-    try {
-      const res = await fetch('/api/enquiries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: 'Newsletter Subscriber',
-          email: trimmed,
-          phone: '9999999999',
-          product: 'Newsletter Subscription',
-          message: `Newsletter subscription request from ${trimmed}`,
-        }),
-      });
-      if (!res.ok) {
-        throw new Error('Could not subscribe right now. Please try again.');
-      }
-      setEmail('');
-      setNewsletterMsg({ type: 'success', text: 'Subscribed! Thank you for joining us.' });
-    } catch (err) {
-      setNewsletterMsg({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Subscription failed. Please try again.',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <footer className="relative border-t overflow-hidden" style={{ borderColor: 'var(--leaf-200)' }}>
       {/* Full-footer background image - low opacity */}
@@ -78,49 +41,13 @@ const Footer = () => {
               </Link>
             </div>
 
-            {/* Newsletter & links — single bordered block */}
+            {/* Links — single bordered block */}
             <div className="lg:col-span-5 space-y-6">
               <div
                 className="rounded-2xl border-2 bg-white/70 backdrop-blur-sm p-5 sm:p-6 shadow-sm"
                 style={{ borderColor: 'var(--leaf-200)' }}
               >
-                <h3 className="text-lg font-bold mb-1" style={{ color: 'var(--leaf-800)' }}>
-                  The Organic Way of Life
-                </h3>
-                <p className="text-sm mb-4" style={{ color: 'var(--leaf-600)' }}>
-                  Subscribe for special offers, newsletters and become a part of our movement.
-                </p>
-                <form onSubmit={handleNewsletterSubmit} className="flex gap-2 mb-3">
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Your e-mail"
-                    disabled={submitting}
-                    className="flex-1 min-w-0 px-4 py-3 rounded-lg border-2 text-sm outline-none focus:ring-2"
-                    style={{ borderColor: 'var(--leaf-200)' }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="shrink-0 px-4 py-3 rounded-lg font-semibold text-white text-sm disabled:opacity-60"
-                    style={{ backgroundColor: 'var(--leaf-600)' }}
-                  >
-                    {submitting ? '...' : '→'}
-                  </button>
-                </form>
-                {newsletterMsg && (
-                  <p
-                    className={`text-xs mb-3 ${
-                      newsletterMsg.type === 'success' ? 'text-green-700' : 'text-red-600'
-                    }`}
-                  >
-                    {newsletterMsg.text}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap gap-x-4 gap-y-2 pt-4 border-t" style={{ borderColor: 'var(--leaf-200)' }}>
+                <div className="flex flex-wrap gap-x-4 gap-y-2" style={{ borderColor: 'var(--leaf-200)' }}>
                   <Link
                     href="/privacy-policy"
                     className="text-sm font-semibold hover:underline"
@@ -250,7 +177,7 @@ const Footer = () => {
 
         </div>
 
-        {/* Bottom bar — legal links live in the newsletter block above; avoid duplicate links here */}
+        {/* Bottom bar — legal links live in the links block above; avoid duplicate links here */}
         <div
           className="flex flex-col sm:flex-row items-center justify-center gap-2 px-4 sm:px-6 lg:px-8 py-4 text-center"
           style={{ backgroundColor: 'var(--leaf-900)', color: 'var(--cream)' }}

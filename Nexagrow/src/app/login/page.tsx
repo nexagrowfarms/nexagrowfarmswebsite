@@ -1,5 +1,6 @@
 'use client';
 
+import { loginDestination } from '@/lib/loginDestination';
 import React, { useState, useEffect } from 'react';
 import { signIn, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -23,18 +24,13 @@ export default function LoginPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
 
-  const [callbackUrl, setCallbackUrl] = useState('/');
+  const callbackUrl = typeof window === 'undefined' ? '/' : loginDestination(
+    new URLSearchParams(window.location.search).get('callbackUrl'), window.location.origin
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const cb = params.get('callbackUrl');
-    if (cb) setCallbackUrl(cb);
-  }, []);
 
   // Redirect to home (or callbackUrl) when already signed in
   useEffect(() => {
@@ -48,24 +44,20 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
-    console.log('[Login] Submitting credentials', { email: email.trim().toLowerCase(), callbackUrl });
     try {
       const res = await signIn('credentials', {
         email: email.trim().toLowerCase(),
         password,
         redirect: false,
       });
-      console.log('[Login] signIn response', { ok: res?.ok, error: res?.error, status: res?.status, url: res?.url });
       if (res?.error) {
-        console.error('[Login] signIn error', res.error);
         setError('Invalid email or password.');
         setLoading(false);
         return;
       }
       router.push(callbackUrl);
       router.refresh();
-    } catch (err) {
-      console.error('[Login] Exception during sign in', err);
+    } catch {
       setError('Something went wrong.');
       setLoading(false);
     }
