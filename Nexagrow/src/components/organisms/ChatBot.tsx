@@ -359,6 +359,7 @@ export default function ChatBot() {
               <input
                 ref={inputRef}
                 type="text"
+                maxLength={500}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask about products, orders..."
@@ -376,6 +377,9 @@ export default function ChatBot() {
                 <Send className="w-5 h-5" />
               </button>
             </form>
+            <p className="mt-1.5 text-[11px] text-gray-500">
+              AI replies via Gemini. Please avoid sharing personal or payment details.
+            </p>
           </div>
         </div>
       )}

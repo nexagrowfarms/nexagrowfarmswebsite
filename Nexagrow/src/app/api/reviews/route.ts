@@ -21,7 +21,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       reviews.map((r) => ({
         _id: r._id,
-        userName: r.userName,
+        userName:
+          typeof r.userName === 'string' && r.userName.includes('@')
+            ? 'Verified Customer'
+            : r.userName || 'Verified Customer',
         rating: r.rating,
         comment: r.comment,
         createdAt: r.createdAt,
@@ -57,10 +60,15 @@ export async function POST(req: NextRequest) {
 
     await connectDB();
 
+    const safeUserName =
+      session.user.name && !session.user.name.includes('@')
+        ? session.user.name.trim()
+        : 'Verified Customer';
+
     const review = await Review.create({
       productId,
       userId: session.user.id,
-      userName: session.user.name || session.user.email || 'Customer',
+      userName: safeUserName,
       rating: typeof rating === 'number' ? rating : undefined,
       comment: comment.trim(),
     });

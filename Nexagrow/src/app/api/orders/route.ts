@@ -1,275 +1,110 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { connectDB } from '@/lib/db'; // Adjust import path as needed
-import { Order, OrderStatus, PaymentStatus, PaymentMethod } from '@/models/Order'; // Adjust import path
-import { Cart } from '@/models/Cart'; // Adjust import path
-import { Product } from '@/models/Product';
+import { connectDB } from '@/lib/db';
+import { Order, OrderStatus, PaymentStatus, PaymentMethod } from '@/models/Order';
+import { Cart } from '@/models/Cart';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { isSessionAdmin, requireAdmin } from '@/lib/adminAuth';
+import { generateOrderId, quoteOrderFromCatalogue, RequestedCartItem } from '@/lib/orderPricing';
 
-// Helper function to find product by ID
-async function findProductById(productId: string) {
-  const product = await Product.findById(productId);
-  if (product) {
-    return { product, type: 'product' };
-  }
-  return null;
-}
-
-// POST: Create a new order (Checkout)
-// POST: Create a new order (Checkout) - IMPROVED VERSION
+// POST: Create a new COD order (prepaid Razorpay orders use /api/razorpay/create-order + /verify)
 export async function POST(request: NextRequest) {
   try {
-    await connectDB();
-    
+    const conn = await connectDB();
+    if (!conn) {
+      return NextResponse.json({ error: 'Database connection unavailable' }, { status: 503 });
+    }
+
+    const session = await getServerSession(authOptions);
+    const userId = session?.user?.id;
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await request.json();
     const {
       userEmail,
       shippingAddress,
       paymentMethod,
       notes,
-      cartItems, // Optional: pass cart items directly, or fetch from cart
-      totals // ✅ NEW: Get totals from the request
+      cartItems,
+    }: {
+      userEmail?: string;
+      shippingAddress?: {
+        fullName?: string;
+        phone?: string;
+        addressLine1?: string;
+        addressLine2?: string;
+        city?: string;
+        state?: string;
+        pincode?: string;
+        landmark?: string;
+      };
+      paymentMethod?: PaymentMethod;
+      notes?: string;
+      cartItems?: RequestedCartItem[];
     } = body;
 
-    console.log('📋 Received order request:', {
-      userEmail,
-      paymentMethod,
-      cartItemsCount: cartItems?.length,
-      totalsProvided: !!totals,
-      totals: totals
-    });
-
-    // Get userId from session instead of request body
-    const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
-
-    // Validate required fields
-    if (!userId || !shippingAddress || !paymentMethod) {
+    if (!shippingAddress?.fullName?.trim() || !shippingAddress?.phone?.trim() || !shippingAddress?.addressLine1?.trim() || !shippingAddress?.city?.trim() || !shippingAddress?.state?.trim() || !paymentMethod) {
       return NextResponse.json(
-        { error: 'Missing required fields: user session, shippingAddress, or paymentMethod' },
+        { error: 'Missing required fields: shippingAddress or paymentMethod' },
         { status: 400 }
       );
     }
 
-    // Validate payment method
-    if (!Object.values(PaymentMethod).includes(paymentMethod)) {
+    if (paymentMethod !== PaymentMethod.CashOnDelivery) {
       return NextResponse.json(
-        { error: 'Invalid payment method' },
+        { error: 'Online payments must use /api/razorpay/create-order and /api/razorpay/verify' },
         { status: 400 }
       );
     }
 
-    // Get cart items (either from request body or fetch from cart)
-    let items;
-    let shouldClearCart = false; // Flag to determine if we should clear cart
-    
-    if (cartItems && cartItems.length > 0) {
-      items = cartItems;
-      shouldClearCart = true; // Clear cart when using passed cart items
-    } else {
-      // Fetch from user's cart
-      const cart = await Cart.findOne({ userId }).populate('items.productId');
-      if (!cart || cart.items.length === 0) {
-        return NextResponse.json(
-          { error: 'Cart is empty' },
-          { status: 400 }
-        );
-      }
-      items = cart.items;
-      shouldClearCart = true; // Clear cart when using cart from database
+    // Quote prices, product-specific GST, shipping, and delivery GST strictly on the server
+    const quoted = await quoteOrderFromCatalogue(userId, cartItems);
+    if (!quoted.ok) {
+      return NextResponse.json({ error: quoted.error }, { status: quoted.status });
     }
 
-    // Process cart items and prepare order items
-    const orderItems = [];
-    let calculatedSubtotal = 0;
+    const { quote } = quoted;
+    const orderId = await generateOrderId();
 
-    for (const item of items) {
-      // Find product across all collections
-      let productData;
-      let productType;
-
-      if (item.productId) {
-        // If cart item, fetch product details from any collection
-        const result = await findProductById(item.productId);
-        if (!result) {
-          return NextResponse.json(
-            { error: `Product not found for item with ID: ${item.productId}` },
-            { status: 404 }
-          );
-        }
-        productData = result.product;
-        productType = result.type;
-      } else {
-        // If direct cart items passed, assume product details are included
-        productData = item.product;
-        productType = productData.type || 'product';
-      }
-
-      if (!productData) {
-        return NextResponse.json(
-          { error: `Product data not found for item` },
-          { status: 404 }
-        );
-      }
-
-      console.log('Processing item:', {
-        productId: productData._id,
-        productName: productData.name,
-        productType,
-        selectedPricing: item.selectedPricing,
-        hasProductPricing: !!productData.pricing
-      });
-
-      // Handle pricing based on product type
-      let selectedPricing;
-      let itemPrice;
-
-      if (item.selectedPricing) {
-        selectedPricing = item.selectedPricing;
-        itemPrice = selectedPricing.price;
-      } else if (productData.pricing && Array.isArray(productData.pricing) && productData.pricing.length > 0) {
-        // Use first pricing option as default
-        selectedPricing = productData.pricing[0];
-        itemPrice = selectedPricing.price;
-      } else if (productData.price) {
-        // Simple price structure
-        selectedPricing = {
-          quantity: 1,
-          unit: 'piece',
-          price: productData.price
-        };
-        itemPrice = productData.price;
-      } else {
-        return NextResponse.json(
-          { error: `No pricing found for product: ${productData.name}` },
-          { status: 400 }
-        );
-      }
-
-      // Calculate item total
-      const itemTotal = itemPrice * item.quantity;
-      
-      orderItems.push({
-        productId: productData._id,
-        productName: productData.name,
-        productImage: productData.image,
-        productType: productType, // Add product type to order item
-        quantity: item.quantity,
-        selectedPricing: selectedPricing,
-        itemTotal: itemTotal
-      });
-
-      calculatedSubtotal += itemTotal;
-      
-      console.log('Added order item:', {
-        productName: productData.name,
-        productType,
-        quantity: item.quantity,
-        itemPrice,
-        itemTotal,
-        runningSubtotal: calculatedSubtotal
-      });
-    }
-
-    // ✅ USE TOTALS FROM REQUEST IF PROVIDED, OTHERWISE CALCULATE
-    let finalTotals;
-    
-    if (totals && totals.totalAmount) {
-      // Use the totals passed from the frontend (UPI Payment component)
-      finalTotals = {
-        subtotal: totals.subtotal,
-        shippingCost: totals.shippingCost,
-        tax: totals.tax,
-        totalAmount: totals.totalAmount
-      };
-      
-      console.log('💰 Using totals from request:', finalTotals);
-      
-      // Validate that calculated subtotal matches passed subtotal (for security)
-      const subtotalDifference = Math.abs(calculatedSubtotal - totals.subtotal);
-      if (subtotalDifference > 0.01) { // Allow small rounding differences
-        console.warn('⚠️ Subtotal mismatch:', {
-          calculated: calculatedSubtotal,
-          provided: totals.subtotal,
-          difference: subtotalDifference
-        });
-        // You can choose to reject the order or use calculated values
-        // For now, we'll use the provided totals but log the discrepancy
-      }
-    } else {
-      // Fallback: Calculate totals if not provided
-      console.log('💰 Calculating totals (fallback)');
-      const subtotal = calculatedSubtotal;
-      const shippingCost = subtotal >= 1000 ? 0 : 59; // Updated shipping logic to match frontend
-      const taxRate = 0.18; // 18% GST
-      const tax = Math.round(subtotal * taxRate);
-      const totalAmount = subtotal + shippingCost + tax;
-      
-      finalTotals = {
-        subtotal,
-        shippingCost,
-        tax,
-        totalAmount
-      };
-      
-      console.log('💰 Calculated totals (fallback):', finalTotals);
-    }
-
-    // Create order
     const order = new Order({
+      orderId,
       userId,
-      userEmail,
-      items: orderItems,
-      shippingAddress,
-      paymentMethod,
-      subtotal: finalTotals.subtotal,
-      shippingCost: finalTotals.shippingCost,
-      tax: finalTotals.tax,
-      totalAmount: finalTotals.totalAmount, // ✅ Use the correct total amount
-      notes,
+      userEmail: userEmail || session.user.email,
+      items: quote.orderItems,
+      shippingAddress: {
+        fullName: shippingAddress.fullName.trim(),
+        phone: shippingAddress.phone.trim(),
+        addressLine1: shippingAddress.addressLine1.trim(),
+        addressLine2: shippingAddress.addressLine2?.trim() || '',
+        city: shippingAddress.city.trim(),
+        state: shippingAddress.state.trim(),
+        pincode: shippingAddress.pincode?.trim() || '',
+        landmark: shippingAddress.landmark?.trim() || '',
+      },
+      paymentMethod: PaymentMethod.CashOnDelivery,
+      subtotal: quote.subtotal,
+      shippingCost: quote.shippingCost,
+      tax: quote.tax,
+      totalAmount: quote.totalAmount,
+      notes: typeof notes === 'string' ? notes.slice(0, 500) : '',
       orderStatus: OrderStatus.Confirmed,
-      paymentStatus: paymentMethod === PaymentMethod.CashOnDelivery ? PaymentStatus.Pending : PaymentStatus.Pending,
-      estimatedDelivery: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days from now
-    });
-
-    // Generate orderId manually before saving
-    const count = await Order.countDocuments();
-    const year = new Date().getFullYear();
-    order.orderId = `ORD-${year}-${String(count + 1).padStart(4, '0')}`;
-
-    console.log('💾 Saving order to database:', {
-      orderId: order.orderId,
-      totalAmount: order.totalAmount,
-      subtotal: order.subtotal,
-      shippingCost: order.shippingCost,
-      tax: order.tax,
-      paymentMethod: order.paymentMethod,
-      itemsCount: order.items.length
+      paymentStatus: PaymentStatus.Pending,
+      estimatedDelivery: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
     await order.save();
 
-    // ✅ IMPROVED: Clear user's cart after successful order - ALWAYS CLEAR
-    if (shouldClearCart) {
-      try {
-        console.log('🗑️ Clearing cart for user:', userId);
-        const clearResult = await Cart.findOneAndUpdate(
-          { userId },
-          { $set: { items: [] } },
-          { new: true, upsert: true } // Create cart if it doesn't exist
-        );
-        console.log('✅ Cart cleared successfully:', clearResult ? 'Cart found and cleared' : 'Cart not found but will be empty');
-      } catch (cartError) {
-        console.error('⚠️ Error clearing cart (non-critical):', cartError);
-        // Don't fail the order if cart clearing fails
-      }
+    try {
+      await Cart.findOneAndUpdate(
+        { userId },
+        { $set: { items: [] } },
+        { new: true, upsert: true }
+      );
+    } catch (cartError) {
+      console.error('Error clearing cart (non-critical):', cartError);
     }
-
-    console.log('✅ Order saved successfully:', {
-      orderId: order.orderId,
-      totalAmount: order.totalAmount
-    });
 
     return NextResponse.json({
       success: true,
@@ -278,86 +113,63 @@ export async function POST(request: NextRequest) {
         orderId: order.orderId,
         totalAmount: order.totalAmount,
         orderStatus: order.orderStatus,
-        estimatedDelivery: order.estimatedDelivery
-      }
+        estimatedDelivery: order.estimatedDelivery,
+      },
     }, { status: 201 });
-
   } catch (error) {
-    console.error('💥 Error creating order:', error);
-    return NextResponse.json(
-      { error: 'Failed to create order' },
-      { status: 500 }
-    );
+    console.error('Error creating order:', error);
+    return NextResponse.json({ error: 'Failed to create order' }, { status: 500 });
   }
 }
 
-// GET: Fetch orders (for admin or user)
+// GET: Fetch orders (for admin or customer)
 export async function GET(request: NextRequest) {
   try {
     await connectDB();
-    
-    // Get session to verify authentication
+
     const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Please sign in' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Unauthorized - Please sign in' }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
     const requestedUserId = searchParams.get('userId');
     const isAdmin = searchParams.get('admin') === 'true';
     const status = searchParams.get('status');
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '10', 10) || 10));
     const skip = (page - 1) * limit;
-
-    console.log('GET Orders - Session user ID:', session.user?.id);
-    console.log('GET Orders - Requested user ID:', requestedUserId);
-    console.log('GET Orders - Is admin:', isAdmin);
 
     const query: Record<string, unknown> = {};
 
-    // Security: Users can only see their own orders unless they're admin
     if (isAdmin) {
       const hasAdminAccess = await isSessionAdmin(session);
       if (!hasAdminAccess) {
-        return NextResponse.json(
-          { error: 'Forbidden - Admin access required' },
-          { status: 403 }
-        );
+        return NextResponse.json({ error: 'Forbidden - Admin access required' }, { status: 403 });
       }
-      // Admin can see all orders or filter by specific user
       if (requestedUserId) {
         query.userId = requestedUserId;
       }
     } else {
-      // Regular users can only see their own orders
-      // Ignore the requestedUserId and use session user ID
       query.userId = session.user?.id;
     }
 
-    console.log('GET Orders - Final query:', query);
-
-    // Filter by status if provided
     if (status && Object.values(OrderStatus).includes(status as OrderStatus)) {
       query.orderStatus = status;
     }
 
-    // Fetch orders with pagination
-    const orders = await Order.find(query)
-      .sort({ createdAt: -1 }) // Latest first
+    // Strip internal staff fields (adminNotes, razorpay internals) from customer-facing responses
+    const projection = isAdmin ? undefined : '-adminNotes';
+
+    const orders = await Order.find(query, projection)
+      .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
-      .populate('items.productId', 'name image'); // Populate product details if needed
+      .populate('items.productId', 'name image');
 
     const totalOrders = await Order.countDocuments(query);
     const totalPages = Math.ceil(totalOrders / limit);
 
-    console.log('GET Orders - Found orders:', orders.length);
-
-    // If admin request, include additional stats
     let stats = {};
     if (isAdmin) {
       const [
@@ -365,7 +177,8 @@ export async function GET(request: NextRequest) {
         confirmedOrders,
         deliveredOrders,
         cancelledOrders,
-        totalRevenue
+        orderValueAgg,
+        collectedRevenueAgg,
       ] = await Promise.all([
         Order.countDocuments(),
         Order.countDocuments({ orderStatus: OrderStatus.Confirmed }),
@@ -373,16 +186,30 @@ export async function GET(request: NextRequest) {
         Order.countDocuments({ orderStatus: OrderStatus.Cancelled }),
         Order.aggregate([
           { $match: { orderStatus: { $ne: OrderStatus.Cancelled } } },
-          { $group: { _id: null, total: { $sum: '$totalAmount' } } }
-        ])
+          { $group: { _id: null, total: { $sum: '$totalAmount' } } },
+        ]),
+        Order.aggregate([
+          {
+            $match: {
+              orderStatus: { $ne: OrderStatus.Cancelled },
+              paymentStatus: PaymentStatus.Paid,
+            },
+          },
+          { $group: { _id: null, total: { $sum: '$totalAmount' } } },
+        ]),
       ]);
+
+      const collectedRevenue = collectedRevenueAgg[0]?.total || 0;
+      const totalOrderValue = orderValueAgg[0]?.total || 0;
 
       stats = {
         totalOrders: totalOrdersCount,
         confirmedOrders,
         deliveredOrders,
         cancelledOrders,
-        totalRevenue: totalRevenue[0]?.total || 0
+        totalOrderValue,
+        collectedRevenue,
+        totalRevenue: collectedRevenue,
       };
     }
 
@@ -394,17 +221,13 @@ export async function GET(request: NextRequest) {
         totalPages,
         totalOrders,
         hasNextPage: page < totalPages,
-        hasPrevPage: page > 1
+        hasPrevPage: page > 1,
       },
-      ...(isAdmin && { stats })
+      ...(isAdmin && { stats }),
     });
-
   } catch (error) {
     console.error('Error fetching orders:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch orders' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch orders' }, { status: 500 });
   }
 }
 
@@ -415,15 +238,17 @@ export async function PUT(request: NextRequest) {
     if (!auth.ok) return auth.response;
 
     await connectDB();
-    
+
     const body = await request.json();
-    const { orderId, orderStatus, paymentStatus, adminNotes } = body;
+    const { orderId, orderStatus, paymentStatus, adminNotes, refundStatus } = body;
 
     if (!orderId) {
-      return NextResponse.json(
-        { error: 'Order ID is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Order ID is required' }, { status: 400 });
+    }
+
+    const existingOrder = await Order.findOne({ orderId });
+    if (!existingOrder) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
     interface OrderUpdateData {
@@ -432,21 +257,22 @@ export async function PUT(request: NextRequest) {
       cancelledAt?: Date;
       paymentStatus?: PaymentStatus;
       adminNotes?: string;
+      refundStatus?: 'none' | 'pending' | 'refunded';
+      refundAmount?: number;
     }
     const updateData: OrderUpdateData = {};
-    
-    
+
     if (orderStatus && Object.values(OrderStatus).includes(orderStatus)) {
       updateData.orderStatus = orderStatus;
-      
-      // Set delivered date if status is delivered
       if (orderStatus === OrderStatus.Delivered) {
         updateData.deliveredAt = new Date();
       }
-      
-      // Set cancelled date if status is cancelled
       if (orderStatus === OrderStatus.Cancelled) {
         updateData.cancelledAt = new Date();
+        if (existingOrder.paymentStatus === PaymentStatus.Paid && existingOrder.refundStatus !== 'refunded') {
+          updateData.refundStatus = 'pending';
+          updateData.refundAmount = existingOrder.totalAmount;
+        }
       }
     }
 
@@ -454,35 +280,24 @@ export async function PUT(request: NextRequest) {
       updateData.paymentStatus = paymentStatus;
     }
 
+    if (refundStatus && ['none', 'pending', 'refunded'].includes(refundStatus)) {
+      updateData.refundStatus = refundStatus;
+    }
+
     if (adminNotes !== undefined) {
       updateData.adminNotes = adminNotes;
     }
 
-    const order = await Order.findOneAndUpdate(
-      { orderId },
-      updateData,
-      { new: true }
-    );
-
-    if (!order) {
-      return NextResponse.json(
-        { error: 'Order not found' },
-        { status: 404 }
-      );
-    }
+    const order = await Order.findOneAndUpdate({ orderId }, updateData, { new: true });
 
     return NextResponse.json({
       success: true,
       message: 'Order updated successfully',
-      order
+      order,
     });
-
   } catch (error) {
     console.error('Error updating order:', error);
-    return NextResponse.json(
-      { error: 'Failed to update order' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to update order' }, { status: 500 });
   }
 }
 
@@ -490,64 +305,43 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     await connectDB();
-    
-    // Get session to verify authentication
+
     const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Please sign in' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Unauthorized - Please sign in' }, { status: 401 });
     }
-    
+
     const { searchParams } = new URL(request.url);
     const orderId = searchParams.get('orderId');
     const requestedUserId = searchParams.get('userId');
     const isAdmin = searchParams.get('admin') === 'true';
-    
+
     const body = await request.json().catch(() => ({}));
     const { cancellationReason } = body;
 
     if (!orderId) {
-      return NextResponse.json(
-        { error: 'Order ID is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Order ID is required' }, { status: 400 });
     }
 
-    console.log('DELETE Order - Session user ID:', session.user?.id);
-    console.log('DELETE Order - Requested user ID:', requestedUserId);
-    console.log('DELETE Order - Is admin:', isAdmin);
-
-    // Build query - security check
     interface OrderQuery {
       orderId: string;
       userId?: string;
     }
     const query: OrderQuery = { orderId };
-    
+
     if (isAdmin) {
       const hasAdminAccess = await isSessionAdmin(session);
       if (!hasAdminAccess) {
-        return NextResponse.json(
-          { error: 'Forbidden - Admin access required' },
-          { status: 403 }
-        );
+        return NextResponse.json({ error: 'Forbidden - Admin access required' }, { status: 403 });
       }
-      // Admin can cancel any order, optionally filter by userId
       if (requestedUserId) {
         query.userId = requestedUserId;
       }
     } else {
-      // Regular users can only cancel their own orders
       query.userId = session.user?.id;
     }
 
-    console.log('DELETE Order - Final query:', query);
-
-    // Find the order first
     const order = await Order.findOne(query);
-    
     if (!order) {
       return NextResponse.json(
         { error: 'Order not found or you do not have permission to cancel this order' },
@@ -555,29 +349,25 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // Check if order can be cancelled
     if (order.orderStatus === OrderStatus.Delivered) {
-      return NextResponse.json(
-        { error: 'Cannot cancel a delivered order' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Cannot cancel a delivered order' }, { status: 400 });
     }
 
     if (order.orderStatus === OrderStatus.Cancelled) {
-      return NextResponse.json(
-        { error: 'Order is already cancelled' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Order is already cancelled' }, { status: 400 });
     }
 
-    // Update order to cancelled
+    // Preserve PaymentStatus.Paid and track refund separately instead of resetting paid -> pending
+    const isPaid = order.paymentStatus === PaymentStatus.Paid;
     const updatedOrder = await Order.findOneAndUpdate(
       query,
       {
         orderStatus: OrderStatus.Cancelled,
         cancelledAt: new Date(),
         cancellationReason: cancellationReason || 'Cancelled by user',
-        paymentStatus: order.paymentStatus === PaymentStatus.Paid ? PaymentStatus.Pending : order.paymentStatus // Keep paid status for refund processing
+        ...(isPaid
+          ? { refundStatus: 'pending', refundAmount: order.totalAmount }
+          : {}),
       },
       { new: true }
     );
@@ -589,15 +379,11 @@ export async function DELETE(request: NextRequest) {
         orderId: updatedOrder.orderId,
         orderStatus: updatedOrder.orderStatus,
         cancelledAt: updatedOrder.cancelledAt,
-        cancellationReason: updatedOrder.cancellationReason
-      }
+        cancellationReason: updatedOrder.cancellationReason,
+      },
     });
-
   } catch (error) {
     console.error('Error cancelling order:', error);
-    return NextResponse.json(
-      { error: 'Failed to cancel order' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to cancel order' }, { status: 500 });
   }
 }

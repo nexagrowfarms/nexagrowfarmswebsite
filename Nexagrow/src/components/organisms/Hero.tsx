@@ -1,7 +1,6 @@
 "use client";
 
 import React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
 
@@ -14,28 +13,17 @@ import { BRAND } from '@/lib/brand';
 const Hero = () => {
   return (
     <div className="relative w-full min-h-[72vh] sm:min-h-[650px] md:min-h-[720px] lg:min-h-[800px] overflow-hidden">
-      {/* Hero Section Background Image */}
+      {/* Hero Section Background Image - serve only the image matching the viewport */}
       <div className="absolute inset-0 w-full h-full">
-        {/* Mobile hero image - positioned lower so pouch and hand sit in lower half */}
-        <Image
-          src="/new_mobile.webp?v=2"
-          alt={`${BRAND.name} Hero - Mobile`}
-          fill
-          className="object-cover object-[center_65%] animate-fade-in md:hidden"
-          priority
-          quality={90}
-          sizes="100vw"
-        />
-        {/* Desktop hero image */}
-        <Image
-          src="/new_herosection.webp"
-          alt={`${BRAND.name} Hero Section`}
-          fill
-          className="object-cover object-[85%_center] animate-fade-in hidden md:block"
-          priority
-          quality={90}
-          sizes="100vw"
-        />
+        <picture className="block w-full h-full">
+          <source media="(min-width: 768px)" srcSet="/new_herosection.webp" />
+          <img
+            src="/new_mobile.webp?v=2"
+            alt={`${BRAND.name} Hero Section`}
+            fetchPriority="high"
+            className="w-full h-full object-cover object-[center_65%] md:object-[85%_center] animate-fade-in"
+          />
+        </picture>
         {/* Overlay - subtle top-down gradient on mobile so text is legible without masking product */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/75 via-white/25 to-transparent md:bg-gradient-to-r md:from-white/50 md:via-white/15 md:to-transparent"></div>
 

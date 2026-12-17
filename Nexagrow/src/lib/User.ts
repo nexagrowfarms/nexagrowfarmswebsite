@@ -9,6 +9,7 @@ export interface IUser {
   name?: string | null;
   image?: string | null;
   provider: 'credentials' | 'google' | 'yahoo';
+  emailVerified?: boolean;
   role?: UserRole;
   resetPasswordTokenHash?: string | null;
   resetPasswordExpires?: Date | null;
@@ -38,6 +39,7 @@ const userSchema = new mongoose.Schema<IUser>(
       enum: ['credentials', 'google', 'yahoo'],
       required: true,
     },
+    emailVerified: { type: Boolean, default: false },
     role: {
       type: String,
       enum: ['user', 'admin'],

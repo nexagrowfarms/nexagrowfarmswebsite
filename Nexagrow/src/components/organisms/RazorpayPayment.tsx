@@ -71,17 +71,6 @@ export default function RazorpayPayment({
 
   const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
 
-  const orderData = useCallback(() => ({
-    userEmail,
-    shippingAddress,
-    cartItems: cartItems.map((item) => ({
-      productId: item.product._id,
-      quantity: item.quantity,
-      selectedPricing: item.selectedPricing,
-    })),
-    totals,
-  }), [userEmail, shippingAddress, cartItems, totals]);
-
   const initiatePayment = useCallback(async () => {
     if (!razorpayKey) {
       setError('Razorpay is not configured');
@@ -99,18 +88,26 @@ export default function RazorpayPayment({
       const createRes = await fetch('/api/razorpay/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: totals.totalAmount }),
+        body: JSON.stringify({
+          cartItems: cartItems.map((item) => ({
+            productId: item.product._id,
+            quantity: item.quantity,
+            selectedPricing: item.selectedPricing,
+          })),
+          shippingAddress,
+          userEmail,
+        }),
       });
 
       const createData = await createRes.json();
       if (!createRes.ok) throw new Error(createData.error || 'Failed to create order');
 
-      const { orderId } = createData;
+      const { orderId, amount: serverAmountPaise, currency: serverCurrency } = createData;
 
       const options = {
         key: razorpayKey,
-        amount: Math.round(totals.totalAmount * 100),
-        currency: 'INR',
+        amount: Number(serverAmountPaise) || Math.round(totals.totalAmount * 100),
+        currency: serverCurrency || 'INR',
         name: BRAND.paymentName,
         order_id: orderId,
         prefill: {
@@ -136,7 +133,6 @@ export default function RazorpayPayment({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
-                orderData: orderData(),
               }),
             });
 
@@ -165,7 +161,7 @@ export default function RazorpayPayment({
       setError(err instanceof Error ? err.message : 'Failed to initiate payment');
       setStatus('error');
     }
-  }, [razorpayKey, totals.totalAmount, userEmail, shippingAddress, orderData, onPaymentSuccess]);
+  }, [razorpayKey, totals.totalAmount, userEmail, shippingAddress, cartItems, onPaymentSuccess]);
 
   return (
     <>

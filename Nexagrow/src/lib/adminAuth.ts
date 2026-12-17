@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerSession, type Session } from 'next-auth';
-import { authOptions, isAdminEmail } from '@/lib/auth';
+import { authOptions } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import User, { type UserRole } from '@/lib/User';
 
@@ -17,23 +17,11 @@ type AdminCheckFailure = {
 export type AdminCheckResult = AdminCheckSuccess | AdminCheckFailure;
 
 /**
- * Verifies whether a NextAuth session belongs to an active admin.
- * Checks ADMIN_EMAILS first, then verifies session role against MongoDB.
+ * Verifies whether a NextAuth session belongs to an active, verified admin in MongoDB.
+ * Never approves by email alone, and reflects role revocations immediately.
  */
 export async function isSessionAdmin(session: Session | null): Promise<boolean> {
-  if (!session?.user) return false;
-
-  if (isAdminEmail(session.user.email)) {
-    return true;
-  }
-
-  if (session.user.role !== 'admin') {
-    return false;
-  }
-
-  if (!session.user.email) {
-    return false;
-  }
+  if (!session?.user?.email) return false;
 
   const conn = await connectDB();
   if (!conn) {
@@ -43,10 +31,17 @@ export async function isSessionAdmin(session: Session | null): Promise<boolean> 
   const dbUser = await User.findOne({
     email: session.user.email.toLowerCase().trim(),
   })
-    .select('role')
-    .lean<{ role?: UserRole } | null>();
+    .select('role emailVerified provider')
+    .lean<{ role?: UserRole; emailVerified?: boolean; provider?: string } | null>();
 
-  return dbUser?.role === 'admin';
+  if (!dbUser || dbUser.role !== 'admin') {
+    return false;
+  }
+
+  const isVerifiedIdentity =
+    dbUser.emailVerified === true || (Boolean(dbUser.provider) && dbUser.provider !== 'credentials');
+
+  return isVerifiedIdentity;
 }
 
 /**

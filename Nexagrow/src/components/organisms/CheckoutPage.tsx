@@ -66,7 +66,7 @@ export default function CheckoutPage({ embedded, onCloseDrawer, onStepChange }: 
   // Redirect if not authenticated
   useEffect(() => {
     if (status === 'unauthenticated') {
-      router.push('/auth/signin');
+      router.push('/login?callbackUrl=%2Fcheckout');
     }
   }, [status, router]);
 

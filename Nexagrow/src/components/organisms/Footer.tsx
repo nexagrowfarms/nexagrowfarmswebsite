@@ -8,12 +8,39 @@ import { BRAND } from '@/lib/brand';
 
 const Footer = () => {
   const [email, setEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [newsletterMsg, setNewsletterMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const handleNewsletterSubmit = (e: React.FormEvent) => {
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
+    const trimmed = email.trim();
+    if (!trimmed) return;
+    setSubmitting(true);
+    setNewsletterMsg(null);
+    try {
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Newsletter Subscriber',
+          email: trimmed,
+          phone: '9999999999',
+          product: 'Newsletter Subscription',
+          message: `Newsletter subscription request from ${trimmed}`,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error('Could not subscribe right now. Please try again.');
+      }
       setEmail('');
-      // TODO: wire to newsletter API
+      setNewsletterMsg({ type: 'success', text: 'Subscribed! Thank you for joining us.' });
+    } catch (err) {
+      setNewsletterMsg({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Subscription failed. Please try again.',
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -63,23 +90,35 @@ const Footer = () => {
                 <p className="text-sm mb-4" style={{ color: 'var(--leaf-600)' }}>
                   Subscribe for special offers, newsletters and become a part of our movement.
                 </p>
-                <form onSubmit={handleNewsletterSubmit} className="flex gap-2 mb-5">
+                <form onSubmit={handleNewsletterSubmit} className="flex gap-2 mb-3">
                   <input
                     type="email"
+                    required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Your e-mail"
+                    disabled={submitting}
                     className="flex-1 min-w-0 px-4 py-3 rounded-lg border-2 text-sm outline-none focus:ring-2"
                     style={{ borderColor: 'var(--leaf-200)' }}
                   />
                   <button
                     type="submit"
-                    className="shrink-0 px-4 py-3 rounded-lg font-semibold text-white text-sm"
+                    disabled={submitting}
+                    className="shrink-0 px-4 py-3 rounded-lg font-semibold text-white text-sm disabled:opacity-60"
                     style={{ backgroundColor: 'var(--leaf-600)' }}
                   >
-                    →
+                    {submitting ? '...' : '→'}
                   </button>
                 </form>
+                {newsletterMsg && (
+                  <p
+                    className={`text-xs mb-3 ${
+                      newsletterMsg.type === 'success' ? 'text-green-700' : 'text-red-600'
+                    }`}
+                  >
+                    {newsletterMsg.text}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-x-4 gap-y-2 pt-4 border-t" style={{ borderColor: 'var(--leaf-200)' }}>
                   <Link

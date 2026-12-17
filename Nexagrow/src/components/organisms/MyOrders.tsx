@@ -239,7 +239,7 @@ export default function MyOrders(): React.JSX.Element {
           <h2 className="text-2xl font-semibold text-gray-900 mb-2">Please Sign In</h2>
           <p className="text-gray-600 mb-4">You need to be signed in to view your orders.</p>
           <button
-            onClick={() => window.location.href = '/auth/signin'}
+            onClick={() => window.location.href = '/login?callbackUrl=%2Fmy-orders'}
             className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
           >
             Sign In
@@ -258,7 +258,7 @@ export default function MyOrders(): React.JSX.Element {
           <h2 className="text-2xl font-semibold text-gray-900 mb-2">Session Error</h2>
           <p className="text-gray-600 mb-4">Your session is missing user information. Please sign in again.</p>
           <button
-            onClick={() => window.location.href = '/auth/signin'}
+            onClick={() => window.location.href = '/login?callbackUrl=%2Fmy-orders'}
             className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
           >
             Sign In Again
@@ -627,7 +627,7 @@ export default function MyOrders(): React.JSX.Element {
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => {
               setShowAlertModal(false);
-              if (alertMessage.includes('sign in again')) window.location.href = '/auth/signin';
+              if (alertMessage.includes('sign in again')) window.location.href = '/login?callbackUrl=%2Fmy-orders';
             }}
             aria-hidden
           />
@@ -645,7 +645,7 @@ export default function MyOrders(): React.JSX.Element {
               <button
                 onClick={() => {
                   setShowAlertModal(false);
-                  if (alertMessage.includes('sign in again')) window.location.href = '/auth/signin';
+                  if (alertMessage.includes('sign in again')) window.location.href = '/login?callbackUrl=%2Fmy-orders';
                 }}
                 className="px-6 py-2.5 rounded-xl font-semibold text-white transition-colors"
                 style={{ backgroundColor: 'var(--leaf-600)' }}

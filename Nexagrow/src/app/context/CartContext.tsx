@@ -26,6 +26,7 @@ export interface Product {
 }
 
 export interface CartItem {
+  lineId?: string;
   product: Product;
   quantity: number;
   selectedPricing?: Pricing; // Track which pricing option was selected
@@ -34,8 +35,8 @@ export interface CartItem {
 interface CartContextType {
   cart: CartItem[];
   addToCart: (productId: string, quantity: number, selectedPricing?: Pricing) => Promise<void>;
-  removeFromCart: (productId: string) => Promise<void>;
-  updateQuantity: (productId: string, quantity: number) => Promise<void>;
+  removeFromCart: (productId: string, lineId?: string) => Promise<void>;
+  updateQuantity: (productId: string, quantity: number, lineId?: string) => Promise<void>;
   loading: boolean;
   error: string | null;
 }
@@ -114,7 +115,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const removeFromCart = async (productId: string) => {
+  const removeFromCart = async (productId: string, lineId?: string) => {
     if (!session) {
       setError('Please login to modify cart');
       return;
@@ -122,7 +123,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
 
     try {
       setError(null);
-      await axios.delete('/api/cart', { data: { productId } });
+      await axios.delete('/api/cart', { data: { productId, lineId } });
       await fetchCart(); // Refresh cart after removing
     } catch (error) {
       console.error('Error removing from cart:', error);
@@ -131,7 +132,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const updateQuantity = async (productId: string, quantity: number) => {
+  const updateQuantity = async (productId: string, quantity: number, lineId?: string) => {
     if (!session) {
       setError('Please login to modify cart');
       return;
@@ -139,7 +140,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
 
     try {
       setError(null);
-      await axios.put('/api/cart', { productId, quantity });
+      await axios.put('/api/cart', { productId, quantity, lineId });
       await fetchCart(); // Refresh cart after updating
     } catch (error) {
       console.error('Error updating cart:', error);

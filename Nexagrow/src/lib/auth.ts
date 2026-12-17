@@ -156,7 +156,7 @@ export const authOptions: AuthOptions = {
           }
           console.log("[Auth] Credentials valid, returning user id:", user._id);
           const role: UserRole =
-            user.role === "admin" || isAdminEmail(user.email) ? "admin" : "user";
+            user.role === "admin" && user.emailVerified === true ? "admin" : "user";
           return {
             id: String(user._id),
             email: user.email,
@@ -175,6 +175,9 @@ export const authOptions: AuthOptions = {
     async signIn({ user, account, profile }) {
       if (account?.provider === "google" || account?.provider === "yahoo") {
         const emailVerified = (profile as { email_verified?: boolean } | undefined)?.email_verified;
+        if (account.provider === "google" && emailVerified !== true) {
+          return false;
+        }
         if (emailVerified === false) {
           return false;
         }
@@ -189,8 +192,11 @@ export const authOptions: AuthOptions = {
                 name: user.name ?? null,
                 image: user.image ?? null,
                 provider: account.provider,
+                emailVerified: true,
                 role: isAdminEmail(normalizedEmail) ? "admin" : "user",
               });
+            } else if (!existing.emailVerified && existing.provider === account.provider) {
+              await User.updateOne({ _id: existing._id }, { $set: { emailVerified: true } });
             }
           } catch (err) {
             console.error("[Auth] Failed to persist OAuth user", err);
@@ -202,28 +208,20 @@ export const authOptions: AuthOptions = {
     async jwt({ token, user, account }) {
       if (user) {
         token.id = user.id;
-        if (isAdminEmail(user.email)) {
-          token.role = "admin";
-        } else if (user.role) {
-          token.role = user.role;
-        } else if (account?.provider && account.provider !== "credentials" && user.email) {
-          try {
-            await connectDB();
-            const dbUser = await User.findOne({
-              email: user.email.toLowerCase().trim(),
-            })
-              .select("role")
-              .lean<{ role?: UserRole } | null>();
-            token.role = dbUser?.role === "admin" ? "admin" : "user";
-          } catch {
-            token.role = "user";
-          }
-        } else {
+      }
+      const email = (user?.email ?? token.email)?.toLowerCase().trim();
+      if (email) {
+        try {
+          await connectDB();
+          const dbUser = await User.findOne({ email })
+            .select("role emailVerified provider")
+            .lean<{ role?: UserRole; emailVerified?: boolean; provider?: string } | null>();
+          const isVerified = dbUser?.emailVerified === true || (dbUser?.provider && dbUser.provider !== "credentials");
+          token.role = dbUser?.role === "admin" && isVerified ? "admin" : "user";
+        } catch {
           token.role = "user";
         }
-      } else if (isAdminEmail(token.email)) {
-        token.role = "admin";
-      } else if (!token.role) {
+      } else {
         token.role = "user";
       }
       if (account?.provider === "credentials" && user?.id) token.sub = user.id;

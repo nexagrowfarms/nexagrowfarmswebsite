@@ -132,7 +132,7 @@ export default function MyAccount(): React.JSX.Element {
           <h2 className="text-2xl font-semibold text-gray-900 mb-2">Please Sign In</h2>
           <p className="text-gray-600 mb-4">You need to be signed in to view your account.</p>
           <button
-            onClick={() => window.location.href = '/auth/signin'}
+            onClick={() => window.location.href = '/login?callbackUrl=%2Faccount'}
             className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
           >
             Sign In

@@ -319,12 +319,31 @@ export default function ProductPage() {
             <p className="text-sm mb-3" style={{ color: 'var(--leaf-600)' }}>
               Organic | Glyphosate-Free
             </p>
-            <div className="flex items-center gap-2 mb-4">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />
-              ))}
-              <span className="text-sm" style={{ color: 'var(--leaf-600)' }}>4.9 | 0 Reviews</span>
-            </div>
+            {(() => {
+              const rated = reviews.filter((r): r is typeof r & { rating: number } => typeof r.rating === 'number');
+              const avg = rated.length > 0 ? rated.reduce((sum, r) => sum + r.rating, 0) / rated.length : 0;
+              return (
+                <div className="flex items-center gap-2 mb-4">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Star
+                      key={i}
+                      className={`h-4 w-4 ${
+                        rated.length > 0 && i <= Math.round(avg)
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-gray-300'
+                      }`}
+                    />
+                  ))}
+                  <span className="text-sm" style={{ color: 'var(--leaf-600)' }}>
+                    {rated.length > 0
+                      ? `${avg.toFixed(1)} | ${reviews.length} Review${reviews.length === 1 ? '' : 's'}`
+                      : reviews.length > 0
+                        ? `${reviews.length} Review${reviews.length === 1 ? '' : 's'}`
+                        : 'No reviews yet'}
+                  </span>
+                </div>
+              );
+            })()}
             <div className="mb-4">
               <p className="text-2xl font-bold" style={{ color: 'var(--leaf-800)' }}>₹{getCurrentPrice()}</p>
               <p className="text-sm text-gray-500">MRP (Incl. of all taxes)</p>

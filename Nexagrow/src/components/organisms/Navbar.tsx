@@ -841,9 +841,6 @@ export default function Navbar() {
                                 {product.name}
                               </h4>
                               <div className="flex items-center space-x-2">
-                                <span className="text-sm text-gray-500 line-through">
-                                  Rs. {(getPriceDisplay(product) * 1.2).toFixed(2)}
-                                </span>
                                 <span className="font-bold" style={{ color: 'var(--leaf-600)' }}>
                                   From Rs. {getPriceDisplay(product)}
                                 </span>

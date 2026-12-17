@@ -46,6 +46,8 @@ export async function POST(req: NextRequest) {
       password: hashedPassword,
       name: name?.trim() || normalizedEmail.split('@')[0],
       provider: 'credentials',
+      emailVerified: false,
+      role: 'user',
     });
     console.log('[Register] User created for', normalizedEmail);
 

@@ -9,6 +9,30 @@ const BRAND_SYSTEM_PROMPT = `You are the friendly support assistant for ${BRAND.
 - Farm-to-table story, quality, and organic practices
 Keep replies concise, helpful, and on-brand. If you don't know something, suggest they contact the team or visit the contact page.`;
 
+const MAX_MESSAGE_LENGTH = 500;
+const MAX_HISTORY_ITEMS = 8;
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 20;
+const chatRateBucket = new Map<string, number[]>();
+
+function redactPII(text: string): string {
+  return text
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+    .replace(/\b(?:\+?91[-\s]?)?[6-9]\d{9}\b/g, '[redacted-phone]');
+}
+
+function isRateLimited(key: string): boolean {
+  const now = Date.now();
+  const timestamps = (chatRateBucket.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (timestamps.length >= RATE_LIMIT_MAX) {
+    chatRateBucket.set(key, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  chatRateBucket.set(key, timestamps);
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -16,17 +40,51 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Chat not configured' }, { status: 503 });
     }
 
+    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'global';
+    if (isRateLimited(clientIp)) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a minute before trying again.' },
+        { status: 429 }
+      );
+    }
+
     const { message, history = [] } = await req.json();
     if (!message || typeof message !== 'string') {
       return NextResponse.json({ error: 'Message is required' }, { status: 400 });
     }
 
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage) {
+      return NextResponse.json({ error: 'Message is required' }, { status: 400 });
+    }
+    if (trimmedMessage.length > MAX_MESSAGE_LENGTH) {
+      return NextResponse.json(
+        { error: `Message must be ${MAX_MESSAGE_LENGTH} characters or less` },
+        { status: 400 }
+      );
+    }
+
+    const safeHistory = Array.isArray(history)
+      ? history
+          .slice(-MAX_HISTORY_ITEMS)
+          .filter((h: unknown): h is { role: string; text: string } => {
+            return (
+              typeof h === 'object' &&
+              h !== null &&
+              'role' in h &&
+              'text' in h &&
+              typeof (h as { text: unknown }).text === 'string'
+            );
+          })
+          .map((h) => ({
+            role: h.role === 'user' ? 'user' : 'model',
+            parts: [{ text: redactPII(h.text.slice(0, MAX_MESSAGE_LENGTH)) }],
+          }))
+      : [];
+
     const contents = [
-      ...history.map((h: { role: string; text: string }) => ({
-        role: h.role === 'user' ? 'user' : 'model',
-        parts: [{ text: h.text }],
-      })),
-      { role: 'user', parts: [{ text: message.trim() }] },
+      ...safeHistory,
+      { role: 'user', parts: [{ text: redactPII(trimmedMessage) }] },
     ];
 
     const body: Record<string, unknown> = {

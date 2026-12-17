@@ -33,6 +33,7 @@ interface ProductData {
 }
 
 interface CartItem {
+  lineId?: string;
   product: {
     _id: string;
     name: string;
@@ -72,6 +73,7 @@ export async function GET() {
 
       if (productData) {
         const cartItem: CartItem = {
+          lineId: item._id?.toString(),
           product: {
             _id: productData._id.toString(),
             name: productData.name,
@@ -226,9 +228,7 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { productId, quantity }: { productId: string; quantity: number } = await req.json();
-    
-    console.log('PUT request:', { productId, quantity }); // Debug log
+    const { productId, quantity, lineId }: { productId: string; quantity: number; lineId?: string } = await req.json();
     
     if (!productId || quantity < 0) {
       return NextResponse.json({ error: 'Invalid product ID or quantity' }, { status: 400 });
@@ -246,7 +246,7 @@ export async function PUT(req: Request) {
     }
 
     const itemIndex = cart.items.findIndex((item: CartDbItem) =>
-      item.productId.equals(productId)
+      lineId ? item._id?.toString() === lineId : item.productId.equals(productId)
     );
 
     console.log('Found item at index:', itemIndex); // Debug log
@@ -284,7 +284,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { productId }: { productId: string } = await req.json();
+    const { productId, lineId }: { productId: string; lineId?: string } = await req.json();
 
     if (!productId) {
       return NextResponse.json({ error: 'Product ID required' }, { status: 400 });
@@ -299,7 +299,7 @@ export async function DELETE(req: Request) {
     
     if (cart) {
       const itemIndex = cart.items.findIndex((item: CartDbItem) =>
-        item.productId.equals(productId)
+        lineId ? item._id?.toString() === lineId : item.productId.equals(productId)
       );
 
       if (itemIndex >= 0) {

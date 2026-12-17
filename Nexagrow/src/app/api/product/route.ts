@@ -13,64 +13,32 @@ interface Pricing {
   sizeLabel?: string;
 }
 
-// GET: Fetch all products (auto-seeds defaults if empty or ?seed=true)
-export async function GET(req: NextRequest) {
+// GET: Read-only product listing (zero DB writes during browsing)
+export async function GET() {
   try {
     const conn = await connectDB();
-    const url = new URL(req.url);
-    const shouldSeed = url.searchParams.get("seed") === "true";
 
     if (conn) {
-      let products = await Product.find({});
-      if (products.length === 0 || shouldSeed) {
-        if (shouldSeed && products.length > 0) {
-          // Only insert if not already present by name
-          for (const item of DEFAULT_PRODUCTS) {
-            const exists = await Product.findOne({ name: item.name });
-            if (!exists) {
-              await Product.create(item);
-            }
-          }
-        } else if (products.length === 0) {
-          await Product.insertMany(DEFAULT_PRODUCTS);
-        }
-        products = await Product.find({});
-      }
-
+      const products = await Product.find({}).lean();
       if (products && products.length > 0) {
-        // Deduplicate products by name so duplicate DB seeds or records are never repeated
         const seenNames = new Set<string>();
         const uniqueProducts = [];
-        const duplicateIdsToDelete: string[] = [];
-
         for (const p of products) {
           const norm = (p.name || "").trim().toLowerCase();
           if (!seenNames.has(norm)) {
             seenNames.add(norm);
             uniqueProducts.push(p);
-          } else if (p._id) {
-            duplicateIdsToDelete.push(p._id);
           }
         }
-
-        // Self-healing database cleanup: automatically purge duplicate documents from MongoDB collection
-        if (duplicateIdsToDelete.length > 0) {
-          try {
-            await Product.deleteMany({ _id: { $in: duplicateIdsToDelete } });
-            console.log(`[DB Auto-Clean] Purged ${duplicateIdsToDelete.length} duplicate product records from database.`);
-          } catch (cleanErr) {
-            console.error("[DB Auto-Clean] Error purging duplicate products from database:", cleanErr);
-          }
-        }
-
         return NextResponse.json(uniqueProducts, { status: 200 });
       }
     }
 
-    // Fallback: If DB is unreachable or empty and couldn't seed, return default products with deterministic IDs
+    // Fallback when DB is unreachable or empty: mark as unavailable for purchase
     const fallbackProducts = DEFAULT_PRODUCTS.map((prod, idx) => ({
       _id: `seed-product-${idx + 1}`,
       ...prod,
+      isUnavailable: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }));
@@ -80,6 +48,7 @@ export async function GET(req: NextRequest) {
     const fallbackProducts = DEFAULT_PRODUCTS.map((prod, idx) => ({
       _id: `seed-product-${idx + 1}`,
       ...prod,
+      isUnavailable: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }));

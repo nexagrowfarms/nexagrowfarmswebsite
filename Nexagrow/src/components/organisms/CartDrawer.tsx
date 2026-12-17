@@ -131,13 +131,12 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
     }
   }, [suggestedProducts.length]);
 
-  const handleQuantityChange = async (productId: string, newQuantity: number) => {
+  const handleQuantityChange = async (productId: string, newQuantity: number, lineId?: string) => {
     try {
-      console.log('Updating quantity:', { productId, newQuantity });
       if (newQuantity < 1) {
-        await removeFromCart(productId);
+        await removeFromCart(productId, lineId);
       } else {
-        await updateQuantity(productId, newQuantity);
+        await updateQuantity(productId, newQuantity, lineId);
       }
     } catch (error) {
       console.error('Error updating cart:', error);
@@ -183,27 +182,16 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
     }
   };
 
-  const handleSizeEdit = async (productId: string, newPricing: Pricing) => {
+  const handleSizeEdit = async (productId: string, newPricing: Pricing, lineId?: string) => {
     try {
-      console.log('Starting size change:', { productId, newPricing });
-      
-      // Find current cart item to get current quantity
-      const currentItem = cart.find(item => item.product._id === productId);
+      const currentItem = cart.find(item =>
+        lineId ? item.lineId === lineId : item.product._id === productId
+      );
       const currentQuantity = currentItem?.quantity || 1;
-      
-      console.log('Current quantity:', currentQuantity);
-      
-      // Remove current item and add with new pricing
-      await removeFromCart(productId);
-      console.log('Item removed from cart');
-      
+      const key = lineId || productId;
+      await removeFromCart(productId, lineId);
       await addToCart(productId, currentQuantity, newPricing);
-      console.log('Item added back with new pricing');
-      
-      // Close the dropdown
-      setEditingSize(prev => ({ ...prev, [productId]: false }));
-      console.log('Size change completed successfully');
-      
+      setEditingSize(prev => ({ ...prev, [key]: false }));
     } catch (error) {
       console.error('Error changing size:', error);
       alert('Failed to change size. Please try again.');
@@ -362,14 +350,15 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
             <div className="p-3">
               <div className="space-y-3">
                 {cart.map((item) => {
+                  const lineKey = item.lineId || `${item.product._id}-${item.selectedPricing?.quantity ?? 'std'}-${item.selectedPricing?.unit ?? 'unit'}`;
                   const pricingOptions = getProductPricingOptions(item.product._id);
-                  const isEditing = editingSize[item.product._id];
+                  const isEditing = editingSize[lineKey];
                   
                   // Calculate display price
                   const displayPrice = item.selectedPricing?.price || item.product.price || 0;
                   
                   return (
-                    <div key={item.product._id} className="bg-white border border-gray-100 rounded-lg p-3 hover:shadow-sm transition-shadow relative">
+                    <div key={lineKey} className="bg-white border border-gray-100 rounded-lg p-3 hover:shadow-sm transition-shadow relative">
                       <div className="flex gap-3">
                         <div className="relative flex-shrink-0">
                           <Image
@@ -399,7 +388,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          setEditingSize(prev => ({ ...prev, [item.product._id]: !prev[item.product._id] }));
+                                          setEditingSize(prev => ({ ...prev, [lineKey]: !prev[lineKey] }));
                                         }}
                                         className="edit-button p-0.5 hover:bg-gray-100 rounded transition-colors relative z-10"
                                         title="Change size"
@@ -416,7 +405,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                               </div>
                             </div>
                             <button 
-                              onClick={() => item.product._id && removeFromCart(item.product._id)} 
+                              onClick={() => item.product._id && removeFromCart(item.product._id, item.lineId)} 
                               className="p-1 hover:bg-red-50 rounded-full transition-colors group ml-2 relative z-10"
                               aria-label="Remove item"
                             >
@@ -438,7 +427,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                             <div className="flex items-center gap-2 relative z-10">
                               <button
                                 className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-colors"
-                                onClick={() => item.product._id && handleQuantityChange(item.product._id, item.quantity - 1)}
+                                onClick={() => item.product._id && handleQuantityChange(item.product._id, item.quantity - 1, item.lineId)}
                                 aria-label="Decrease quantity"
                               >
                                 <Minus className="h-3 w-3" />
@@ -446,7 +435,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                               <span className="text-sm font-medium min-w-[20px] text-center">{item.quantity}</span>
                               <button
                                 className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-colors"
-                                onClick={() => item.product._id && handleQuantityChange(item.product._id, item.quantity + 1)}
+                                onClick={() => item.product._id && handleQuantityChange(item.product._id, item.quantity + 1, item.lineId)}
                                 aria-label="Increase quantity"
                               >
                                 <Plus className="h-3 w-3" />
@@ -465,8 +454,7 @@ export default function ImprovedCartDrawer({ isOpen, onClose, onCheckoutRequeste
                               onMouseDown={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                console.log('Pricing option clicked:', pricing);
-                                handleSizeEdit(item.product._id, pricing);
+                                handleSizeEdit(item.product._id, pricing, item.lineId);
                               }}
                               className={`pricing-option w-full flex items-center justify-between p-2 hover:opacity-90 transition-colors border-b border-gray-100 last:border-b-0 text-left cursor-pointer ${
                                 item.selectedPricing &&

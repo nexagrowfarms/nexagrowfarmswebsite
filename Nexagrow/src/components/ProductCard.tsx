@@ -21,6 +21,7 @@ export interface ProductCardItem {
   description: string;
   type?: string;
   image?: string;
+  isUnavailable?: boolean;
   pricing?: Pricing[];
 }
 
@@ -63,8 +64,9 @@ export default function ProductCard({
 }: ProductCardProps) {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const itemId = item._id || '';
+  const isFallbackUnavailable = Boolean(item.isUnavailable) || itemId.startsWith('seed-product-');
   const hasPricingOptions = item.pricing && item.pricing.length > 0;
-  const canAddToCart = !hasPricingOptions || !!selectedPricing;
+  const canAddToCart = !isFallbackUnavailable && (!hasPricingOptions || !!selectedPricing);
   const badge = getBadgeConfig(item.type || '');
 
   const handleHeartClick = (e: React.MouseEvent) => {
@@ -240,7 +242,7 @@ export default function ProductCard({
           }}
           disabled={!canAddToCart || disabled}
         >
-          Add to cart
+          {isFallbackUnavailable ? 'Temporarily unavailable' : 'Add to cart'}
         </button>
       </div>
     </>
