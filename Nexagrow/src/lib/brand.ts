@@ -83,7 +83,7 @@ export const BRAND = {
   logoLight: '/nexa-grow-logo-light.png',
 
   /** Compact navbar logo */
-  navbarLogo: '/nexa-grow-farms-logo.png',
+  navbarLogo: '/nexa-grow-logomark-green.png',
 
   /** Favicon path */
   favicon: '/nexa-grow-favicon.png',

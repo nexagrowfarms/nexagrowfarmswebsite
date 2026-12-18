@@ -60,7 +60,7 @@ export default function Navbar() {
           <button aria-label="Open menu" onClick={() => setPanel('menu')}><Menu/></button>
           <button aria-label="Search products" onClick={() => setPanel('search')}><Search/></button>
         </div>
-        <Link href="/" className="ng-brand"><Image src={BRAND.logo} alt="" width={48} height={48} priority/>
+        <Link href="/" className="ng-brand"><Image src={BRAND.navbarLogo} alt="" width={48} height={48} priority/>
           <span>NEXA GROW<small>FARMS</small></span></Link>
         <nav aria-label="Main">{navigation}</nav>
         <div className="ng-actions">
