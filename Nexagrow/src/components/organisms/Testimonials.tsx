@@ -85,7 +85,7 @@ const INITIAL_TESTIMONIALS: Testimonial[] = [
     rating: 5,
     initials: "MK",
     image: avatar("1544005313-94ddf0286d2b"),
-    text: `I combine yoga with clean nutrition. ${BRAND.name} fits perfectly into that lifestyle. No fillers, no nonsense—just pure Moringa. My students ask me where I get it from.`,
+    text: `I combine yoga with clean nutrition. ${BRAND.name} fits perfectly into that lifestyle. No fillers, no nonsense - just pure Moringa. My students ask me where I get it from.`,
   },
   {
     id: 8,

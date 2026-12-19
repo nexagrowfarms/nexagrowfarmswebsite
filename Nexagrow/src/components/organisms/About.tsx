@@ -16,7 +16,7 @@ const About = () => {
             </div>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-800">Beyond Organic: A Community-First Approach</h2>
             <p className="text-lg text-gray-600 leading-relaxed">
-              Fresh organic produce and high-potency supplements—with fair wages and ethical treatment for farmers and livestock.
+              Fresh organic produce and high-potency supplements - with fair wages and ethical treatment for farmers and livestock.
             </p>
             <p className="text-lg text-gray-600 leading-relaxed">
               Healthy food comes from healthy farms. Our commitment goes beyond the product.
@@ -28,7 +28,7 @@ const About = () => {
               </div>
               <div className="flex items-start gap-3">
                 <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ backgroundColor: 'var(--leaf-500)' }}></div>
-                <p className="text-lg text-gray-700"><strong>Ethical Farming:</strong> Respect for livestock and land—better, safer crops for you.</p>
+                <p className="text-lg text-gray-700"><strong>Ethical Farming:</strong> Respect for livestock and land - better, safer crops for you.</p>
               </div>
             </div>
             <p className="text-lg text-gray-600 leading-relaxed mt-4 italic">

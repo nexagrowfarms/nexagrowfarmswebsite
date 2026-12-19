@@ -27,7 +27,7 @@ const benefitCards = [
   },
   {
     title: "Sustainable Growth",
-    description: "From soil to your home—better for you & the planet. Nourishing you, empowering them.",
+    description: "From soil to your home - better for you & the planet. Nourishing you, empowering them.",
   },
 ];
 

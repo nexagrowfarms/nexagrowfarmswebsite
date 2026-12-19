@@ -518,7 +518,7 @@ export default function AdminEnquiriesPage(): React.JSX.Element {
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide mb-1" style={{ color: 'var(--leaf-600)' }}>Message</p>
-              <p className="text-gray-900 whitespace-pre-wrap">{selectedEnquiry.message || '—'}</p>
+              <p className="text-gray-900 whitespace-pre-wrap">{selectedEnquiry.message || ' - '}</p>
             </div>
           </div>
           <div className="px-6 py-4 border-t flex justify-end" style={{ borderColor: 'var(--leaf-200)' }}>

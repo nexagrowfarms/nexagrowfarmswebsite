@@ -22,7 +22,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'our-story',
     title: 'Our Story: Why We Started',
     excerpt:
-      `Five farmer-directors in ${BRAND.farmLocation}, built ${BRAND.name} to keep ownership with the people who work the soil—and to back every claim with a short, verifiable supply chain.`,
+      `Five farmer-directors in ${BRAND.farmLocation} built ${BRAND.name} to keep ownership with the people who work the soil and to back every claim with a short, verifiable supply chain.`,
     date: 'Jan 15, 2026',
     readTime: '8 min',
     category: 'Our Story',
@@ -56,9 +56,9 @@ export const blogPosts: BlogPost[] = [
       {
         type: 'list',
         items: [
-          '5 Farmer-Directors — Five founding farmers who live here, work the land, and own the enterprise.',
-          'Kanewra, Uttar Pradesh — A single village in Prayagraj district. This is where the company is registered, the crop grows, and all decisions are made.',
-          'Hands-on Management — The founders personally handle everything from soil preparation and irrigation to milling and packaging. There is no head office elsewhere drawing conclusions about what happens on our soil.',
+          '5 Farmer-Directors: Five founding farmers who live here, work the land, and own the enterprise.',
+          'Kanewra, Uttar Pradesh: A single village in Prayagraj district. This is where the company is registered, the crop grows, and all decisions are made.',
+          'Hands-on Management: The founders personally handle everything from soil preparation and irrigation to milling and packaging. There is no head office elsewhere drawing conclusions about what happens on our soil.',
         ],
       },
       {
@@ -73,9 +73,9 @@ export const blogPosts: BlogPost[] = [
       {
         type: 'list',
         items: [
-          'The Soil — We maintain the land using composts and microbial preparations made directly on the farm. Synthetic pesticides, chemical fertilizers, and GMO seeds have never been part of our farming approach.',
-          'The Drying Process — After the harvest, leaves are hand-picked and shade-dried on raised platforms inside the village. Direct sun and high heat degrade vitamin C and sensitive antioxidants. Keeping temperatures low during drying is the only way to preserve the native quality of what we grow.',
-          'The Packaging — Milling, capsule filling, cold-pressing, and packaging all take place within our village facility, operating under a unit compliant with FSSAI standards. The seed oil goes from the press straight to the bottle without ever leaving Kanewra, and our powders and capsules follow the exact same path.',
+          'The Soil: We maintain the land using composts and microbial preparations made directly on the farm. Synthetic pesticides, chemical fertilizers, and GMO seeds have never been part of our farming approach.',
+          'The Drying Process: After the harvest, leaves are hand-picked and shade-dried on raised platforms inside the village. Direct sun and high heat degrade vitamin C and sensitive antioxidants. Keeping temperatures low during drying is the only way to preserve the native quality of what we grow.',
+          'The Packaging: Milling, capsule filling, cold-pressing, and packaging all take place within our village facility, operating under a unit compliant with FSSAI standards. The seed oil goes from the press straight to the bottle without ever leaving Kanewra, and our powders and capsules follow the exact same path.',
         ],
       },
       {
@@ -127,7 +127,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'moringa-body-evidence',
     title: 'What Moringa Actually Does to Your Body: Separating Hype from Hard Evidence',
     excerpt:
-      'Walk past any health food aisle and moringa is sold like a cure-all. The science is more grounded—and in some ways more interesting—than the marketing suggests.',
+      'Walk past any health food aisle and moringa is sold like a cure-all. The science is more grounded and, in some ways, more interesting than the marketing suggests.',
     date: 'Feb 3, 2026',
     readTime: '12 min',
     category: 'Wellness',
@@ -158,7 +158,7 @@ export const blogPosts: BlogPost[] = [
       },
       {
         type: 'paragraph',
-        text: "That protein number comes with an important footnote. Moringa contains all nine essential amino acids, which puts it in a pretty rare category for a plant source. Most plant proteins are incomplete — the body can't make certain amino acids from them on its own. So practically speaking, that matters a lot for anyone on a plant-based diet who's struggling to get enough protein diversity.",
+        text: "That protein number comes with an important footnote. Moringa contains all nine essential amino acids, which puts it in a pretty rare category for a plant source. Most plant proteins are incomplete - the body can't make certain amino acids from them on its own. So practically speaking, that matters a lot for anyone on a plant-based diet who's struggling to get enough protein diversity.",
       },
       {
         type: 'paragraph',
@@ -251,7 +251,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'moringa-sustainability',
     title: 'Why Moringa Might Be One of the Most Sustainable Crops on the Planet',
     excerpt:
-      'Beyond nutrition, moringa may be one of the most climate-resilient crops available—useful for water treatment, soil restoration, and rural income generation.',
+      'Beyond nutrition, moringa may be one of the most climate-resilient crops available - useful for water treatment, soil restoration, and rural income generation.',
     date: 'Feb 20, 2026',
     readTime: '10 min',
     category: 'Impact',

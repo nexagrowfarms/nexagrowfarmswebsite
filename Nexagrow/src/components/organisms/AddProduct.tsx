@@ -304,7 +304,7 @@ export default function AddProducts({
               <div className="text-sm text-gray-600 bg-gray-50 p-2 rounded">
                 {pricing.quantity > 0 && pricing.price > 0 ? (
                   <span>
-                    <strong>Before GST</strong> {formatPricingDisplayLabel(pricing, product.name)} — ₹{pricing.price}
+                    <strong>Before GST</strong> {formatPricingDisplayLabel(pricing, product.name)} - ₹{pricing.price}
                     {['gm', 'kg', 'ml', 'mg', 'l'].includes(pricing.unit) ? (
                       <span className="ml-2 text-gray-500">
                         (₹{(pricing.price / pricing.quantity).toFixed(2)} per {pricing.unit})

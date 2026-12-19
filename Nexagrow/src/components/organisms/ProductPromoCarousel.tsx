@@ -71,7 +71,7 @@ export default function ProductPromoCarousel() {
                 <div className="p-4">
                   <h3 className="font-bold text-gray-800 line-clamp-2 mb-1">{p.name}</h3>
                   <p className="text-sm font-semibold" style={{ color: 'var(--leaf-600)' }}>
-                    ₹{p.pricing?.[0]?.price ?? p.price ?? '—'} <span className="text-xs font-normal text-gray-500">Incl. taxes</span>
+                    ₹{p.pricing?.[0]?.price ?? p.price ?? ' - '} <span className="text-xs font-normal text-gray-500">Incl. taxes</span>
                   </p>
                 </div>
               </Link>

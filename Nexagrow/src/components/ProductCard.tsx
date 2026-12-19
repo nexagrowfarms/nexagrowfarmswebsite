@@ -122,7 +122,7 @@ export default function ProductCard({
             {item.name}
           </h3>
           <span className="font-bold text-base shrink-0" style={{ color: 'var(--leaf-600)' }}>
-            ₹{selectedPricing ? selectedPricing.price : item.pricing?.[0]?.price ?? '—'}
+            ₹{selectedPricing ? selectedPricing.price : item.pricing?.[0]?.price ?? ' - '}
           </span>
         </div>
         <p className="text-xs mb-1 line-clamp-1" style={{ color: 'var(--leaf-600)' }}>

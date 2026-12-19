@@ -165,7 +165,7 @@ export default function AdminPanel() {
     try {
       const validPricing = product.pricing;
       if (!validGst(product.gstPercentage ?? 18) || validPricing.some(p => !validPrice(p.price) || p.quantity <= 0)) {
-        alert('Check the GST rate (0–100%) and each pack price. Use at most two decimal places.');
+        alert('Check the GST rate (0-100%) and each pack price. Use at most two decimal places.');
         return;
       }
       

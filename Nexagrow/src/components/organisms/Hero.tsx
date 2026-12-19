@@ -8,7 +8,7 @@ export default function Hero() {
       <img src="/new_mobile.webp" alt="Nexa Grow moringa powder pouch and a bowl of ground leaves" fetchPriority="high"/>
     </picture>
     <div className="ng-wrap">
-      <div className="ng-kicker"><Sprout size={19}/> Farmer-owned in Uttar Pradesh</div>
+      <div className="ng-kicker"><Sprout size={19}/> Owned by farmers in Prayagraj</div>
       <h1>Moringa, straight<br/><em>from our farm.</em></h1>
       <p>Shop moringa powder and capsules directly from our five farmer-owners in Kanewra, Prayagraj.</p>
       <div className="flex items-center gap-6 sm:gap-9">

@@ -79,7 +79,7 @@ export default function ProductExcellence() {
                 Product Excellence
               </h2>
               <p className="text-sm sm:text-base md:text-lg" style={{ color: 'var(--leaf-700)' }}>
-                {BRAND.name} Premium Moringa Powder — Nature&apos;s powerhouse in every spoon
+                {BRAND.name} Premium Moringa Powder - Nature&apos;s powerhouse in every spoon
               </p>
             </div>
             {/* Feature badges */}
