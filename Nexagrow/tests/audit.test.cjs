@@ -706,3 +706,30 @@ test('customer cancellation reserves the outstanding balance without issuing a r
   record.orderStatus = 'delivered';
   assert.equal((await call()).status,400);
 });
+
+test('generic refund rejection checks the INR shortfall once and preserves the receipt for retry', async t => {
+  const { submitRefund } = load('@/lib/refunds');
+  const request = { id: 'same-approved-request', amount: 60100 };
+  let submissions = 0;
+  let balance = 58898;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (url.endsWith('/balance')) return Response.json({ balance, currency: 'INR', refund_credits: 0 });
+    if (url.endsWith('/refund')) {
+      submissions++;
+      assert.equal(options.headers['X-Refund-Idempotency'], request.id);
+      assert.deepEqual(JSON.parse(options.body), { amount: 60100, receipt: request.id, speed: 'normal' });
+      return Response.json({ error: { code: 'BAD_REQUEST_ERROR', description: 'invalid request sent' } }, { status: 400 });
+    }
+    if (url.includes('/refunds?')) return Response.json({ items: [] });
+    return Response.json({ id: 'pay_demo', order_id: 'order_demo', amount: 60100,
+      currency: 'INR', captured: true, status: 'captured', amount_refunded: 0 });
+  });
+  const send = () => submitRefund('pay_demo', 'order_demo', 60100, 0, request);
+  const result = await send();
+  assert.equal(result.status,409);
+  assert.match((await result.json()).error,/₹12\.02 short/);
+  assert.equal(submissions,1);
+  balance = 65000;
+  assert.doesNotMatch((await (await send()).json()).error,/short/);
+  assert.equal(submissions,2);
+});
