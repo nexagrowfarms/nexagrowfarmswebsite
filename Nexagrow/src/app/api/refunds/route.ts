@@ -6,7 +6,7 @@ import { isSessionStaff } from '@/lib/adminAuth';
 import { connectDB } from '@/lib/db';
 import { Order, type RefundRequest } from '@/models/Order';
 import { operations } from '@/lib/roles';
-import { staffKey, verifyStaffCode } from '@/lib/staffMfa';
+import { enrolledKey, verifyStaffCode } from '@/lib/staffMfa';
 import { submitRefund } from '@/lib/refunds';
 import { checkoutCredentials } from '@/lib/razorpayConfig';
 
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
   if (first && (previous.amount > total - processed || order.refundStatus === 'refunded')) {
     return error('Balance changed. Reject this request and check the remaining balance.', 409);
   }
-  const key = staffKey(session.user.staffId!);
+  const key = await enrolledKey(session.user.staffId!);
   if (!key || !await verifyStaffCode(session.user.staffId!, key, data.code)) return error('Enter a fresh authenticator code.', 403);
   if (first) {
     const result = await Order.updateOne(filter, { $set: { ...review, 'refundRequest.state': 'submitting' } });

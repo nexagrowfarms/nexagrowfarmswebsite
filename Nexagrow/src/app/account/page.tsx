@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { Package, Eye, CheckCircle, XCircle, Clock, User, Mail, MapPin, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import AccountPassword from '@/components/AccountPassword';
 
 // Type definitions (same as MyOrders.tsx)
 interface OrderItem {
@@ -175,6 +176,7 @@ export default function MyAccount(): React.JSX.Element {
           </div>
         </div>
 
+        <AccountPassword />
         {/* Order History Section */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
           <div className="flex items-center justify-between mb-6">

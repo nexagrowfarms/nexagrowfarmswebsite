@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import bcrypt from "bcryptjs";
 
 import { isStaff } from './roles';
-import { staffKey, verifyStaffCode } from './staffMfa';
+import { enrolledKey, verifyStaffCode } from './staffMfa';
 
 // Extend the Session, User, and JWT types to include id and role
 declare module "next-auth" {
@@ -22,6 +22,9 @@ declare module "next-auth" {
       image?: string | null;
       role?: UserRole;
       needsMfa?: boolean;
+      needsEnrollment?: boolean;
+      authMethod?: string;
+      signedInAt?: number;
       staffId?: string;
       accessVersion?: number;
     };
@@ -37,6 +40,9 @@ declare module "next-auth/jwt" {
     staffId?: string;
     accessVersion?: number;
     needsMfa?: boolean;
+    needsEnrollment?: boolean;
+    authMethod?: string;
+    signedInAt?: number;
     mfaUntil?: number;
     mfaKeyId?: string;
     id?: string;
@@ -144,7 +150,7 @@ export const authOptions: AuthOptions = {
           if (!user) {
             return null;
           }
-          if (!user?.password || (isStaff(user.role) && user.provider !== 'credentials')) {
+          if (!user?.password || Buffer.byteLength(credentials.password, 'utf8') > 72) {
             return null;
           }
           const ok = await bcrypt.compare(credentials.password, user.password);
@@ -180,7 +186,18 @@ export const authOptions: AuthOptions = {
             provider: account.provider, emailVerified: true, role: 'user' });
           return true;
         }
-        if (existing.provider !== account.provider) return false;
+        if (existing.provider !== account.provider) {
+          if (account.provider !== 'google' || existing.provider !== 'credentials') return false;
+          // A verified Google identity can claim a password account. Discard an
+          // unverified password to prevent a pre-registered account takeover.
+          const linked = await User.updateOne({
+            _id: existing._id, provider: 'credentials',
+            emailVerified: existing.emailVerified ?? { $ne: true },
+            $or: [{ googleSubject: null }, { googleSubject: providerSubject }],
+          }, { $set: { googleSubject: providerSubject, emailVerified: true },
+            ...(!existing.emailVerified ? { $unset: { password: 1 }, $inc: { accessVersion: 1 } } : {}) });
+          return linked.matchedCount === 1;
+        }
         const linked = await User.updateOne({
           _id: existing._id, provider: account.provider,
           $or: [{ providerSubject: null }, { providerSubject }],
@@ -193,7 +210,10 @@ export const authOptions: AuthOptions = {
     async jwt({ token, user, account, trigger, session }) {
       token.role = 'user';
       token.needsMfa = false;
+      token.needsEnrollment = false;
       if (user) {
+        token.authMethod = account?.provider;
+        token.signedInAt = Date.now();
         token.id = user.id;
         token.sub = user.id;
         delete token.mfaUntil;
@@ -203,17 +223,35 @@ export const authOptions: AuthOptions = {
       const email = (user?.email ?? token.email)?.toLowerCase().trim();
       try {
         if (!email || !await connectDB()) throw new Error();
-        const dbUser = await User.findOne({ email, emailVerified: true })
-          .select('provider providerSubject role accessVersion').lean<IUser | null>();
-        if (!dbUser || !isStaff(dbUser.role)) throw new Error();
+        const dbUser = await User.findOne({ email })
+          .select('provider providerSubject googleSubject role accessVersion password emailVerified').lean<IUser | null>();
+        if (!dbUser) throw new Error();
         const id = String(dbUser._id);
-        if (account && (account.provider === 'credentials' ? dbUser.provider === 'credentials' && user.id === id :
-            account.provider === dbUser.provider && account.providerAccountId === dbUser.providerSubject)) {
+        if (account && user) {
+          // Keep the original commerce ID for existing OAuth accounts and password accounts.
+          token.id = token.sub = dbUser.provider === 'credentials' ? id : dbUser.providerSubject || id;
+          token.accessVersion = dbUser.accessVersion ?? 0;
+        } else if ((token.accessVersion ?? 0) !== (dbUser.accessVersion ?? 0)) {
+          delete token.id;
+          delete token.sub;
+          delete token.email;
+          throw new Error();
+        }
+        if (!dbUser.emailVerified || !isStaff(dbUser.role)) throw new Error();
+        if (account && (account.provider === 'credentials' ? !!dbUser.password && user.id === id :
+            (account.provider === dbUser.provider && account.providerAccountId === dbUser.providerSubject || account.provider === 'google' && account.providerAccountId === dbUser.googleSubject))) {
           token.staffId = id;
           token.accessVersion = dbUser.accessVersion ?? 0;
         }
-        const key = staffKey(id);
-        if (token.staffId !== id || token.accessVersion !== (dbUser.accessVersion ?? 0) || !key) throw new Error();
+        if (token.staffId !== id || token.accessVersion !== (dbUser.accessVersion ?? 0)) throw new Error();
+        const key = await enrolledKey(id);
+        if (!key) {
+          token.needsMfa = true;
+          token.needsEnrollment = true;
+          delete token.mfaUntil;
+          delete token.mfaKeyId;
+          return token;
+        }
         // Rotating a staff key must invalidate challenges completed with the previous key.
         const keyId = createHash('sha256').update(key).digest('hex');
         if (token.mfaKeyId !== keyId) delete token.mfaUntil;
@@ -234,6 +272,9 @@ export const authOptions: AuthOptions = {
       if (session?.user) {
         session.user.id = (token.sub ?? token.id) as string;
         session.user.needsMfa = token.needsMfa;
+        session.user.needsEnrollment = token.needsEnrollment;
+        session.user.authMethod = token.authMethod;
+        session.user.signedInAt = token.signedInAt;
         session.user.staffId = token.staffId;
         session.user.accessVersion = token.accessVersion;
         session.user.role = token.role ?? "user";

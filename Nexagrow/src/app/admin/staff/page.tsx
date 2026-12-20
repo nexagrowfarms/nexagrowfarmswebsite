@@ -82,7 +82,7 @@ export default function StaffDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div><p className="uppercase text-xs tracking-widest">Nexa Grow Farms · {labels[role]}</p>
           <h1 className="font-serif text-4xl mt-2">Staff dashboard</h1></div>
-        <button disabled={busy} onClick={() => run(async () => { show(undefined); await refresh(); })}>Refresh</button>
+        <div className="flex gap-3"><a href="/account">Account security</a><button disabled={busy} onClick={() => run(async () => { show(undefined); await refresh(); })}>Refresh</button></div>
       </header>
       {(busy || notice) && <div role="status" className="sticky top-2 z-10 rounded-xl bg-[#173729] text-white p-4">{busy ? 'Working…' : notice}</div>}
       {finance(role) && <section><h2>Business overview · all time</h2>
@@ -172,7 +172,7 @@ export default function StaffDashboard() {
       </div>}
       {manager && <section>
         <h2>Staff access</h2>
-        <p>New staff need a verified account and an authenticator set up by the CTO. Choose Customer to revoke staff access.</p>
+        <p>New staff need a verified account. After role assignment, they sign in and enroll their own authenticator in the staff dashboard. Choose Customer to revoke staff access.</p>
         <form key={person.email} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end my-6" onSubmit={event => {
           event.preventDefault();
           const form = event.currentTarget;

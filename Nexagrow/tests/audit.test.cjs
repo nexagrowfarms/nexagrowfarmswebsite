@@ -804,3 +804,99 @@ test('password reset claims the cooldown atomically and consumes the token while
   assert.equal((await reset(request({ token: rawToken, password: 'fixture-password' }))).status, 200);
   assert.equal((await reset(request({ token: rawToken, password: 'fixture-password' }))).status, 400);
 });
+
+test('dashboard enrollment is private, encrypted, single-use and requires the assigned staff session', async t => {
+  const User = load('@/lib/User').default;
+  const previous = session.user;
+  const old = process.env.NEXTAUTH_SECRET;
+  process.env.NEXTAUTH_SECRET = 'test-only-encryption-secret';
+  t.after(() => { session.user = previous; if (old === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = old; });
+  const id = 'abcdefabcdefabcdefabcdef';
+  const entry = { _id: id, email: 'newstaff@example.org', role: 'marketing', emailVerified: true, accessVersion: 1 };
+  const { openSecret } = load('@/lib/staffMfa');
+  t.mock.method(User, 'findOne', filter => ({ select() { return this; }, lean: async () =>
+    filter._id === id && filter.accessVersion === entry.accessVersion && filter.mfaSecret === null && !entry.mfaSecret ? { ...entry } : null }));
+  t.mock.method(User, 'updateOne', async (filter, update) => {
+    if (filter.accessVersion !== entry.accessVersion || entry.mfaSecret) return { modifiedCount: 0 };
+    if (filter.mfaPending != null && filter.mfaPending !== entry.mfaPending) return { modifiedCount: 0 };
+    Object.assign(entry, update.$set);
+    for (const k of Object.keys(update.$unset || {})) delete entry[k];
+    if (update.$inc) entry.accessVersion += update.$inc.accessVersion;
+    return { modifiedCount: 1 };
+  });
+  const { POST } = load('@/app/api/staff/enrollment/route');
+  const call = body => POST(new Request('https://example.org/api/staff/enrollment', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body) }));
+  session.user = { id: 'customer', email: entry.email };
+  assert.equal((await call({action:'start'})).status,403);
+  session.user = { id, staffId:id, email:entry.email, needsEnrollment:true, accessVersion:1, signedInAt:Date.now() };
+  const start = await call({action:'start'});
+  assert.equal(start.status,200);
+  assert.equal(start.headers.get('cache-control'),'private, no-store');
+  const {secret,qr} = await start.json();
+  assert.match(qr,/^data:image\/png;base64,/);
+  assert.notEqual(entry.mfaPending,secret);
+  assert.equal(openSecret(id,entry.mfaPending), secret);
+  assert.throws(() => openSecret('another-account',entry.mfaPending));
+  const key = load('@/lib/staffMfa').base32Key(secret);
+  const counter=Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const digest=crypto.createHmac('sha1',key).update(counter).digest();
+  const code=String((digest.readUInt32BE(digest[19]&15)&0x7fffffff)%1000000).padStart(6,'0');
+  assert.equal((await call({action:'confirm',code})).status,200);
+  assert.equal(openSecret(id,entry.mfaSecret),secret);
+  assert.equal(entry.mfaPending,undefined);
+  assert.equal(entry.accessVersion,2);
+  assert.equal((await call({action:'start'})).status,409);
+});
+
+test('staff backup password requires MFA and both sign-in methods preserve the existing account', async t => {
+  const User = load('@/lib/User').default;
+  const previous = session.user;
+  t.after(() => { session.user = previous; });
+  const row = { _id:'staff', email:'staff@example.org', provider:'google', providerSubject:'subject', role:'cto', emailVerified:true, accessVersion:1 };
+  process.env.ADMIN_TOTP_KEYS=JSON.stringify({staff:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'});
+  t.mock.method(Date,'now',()=>59000);
+  t.mock.method(User,'findOne',()=>({select(){return this;},lean:async()=>row}));
+  t.mock.method(User,'exists',async()=>true);
+  t.mock.method(User,'updateOne',async (_filter, update)=>{
+    if(update.$set.password){row.password=update.$set.password; row.accessVersion++;}
+    return {modifiedCount:1};
+  });
+  const {POST}=load('@/app/api/auth/account-password/route');
+  const call=code=>POST(new Request('https://example.org/api/auth/account-password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:'fixture-backup-password',code})}));
+  session.user={id:'subject',email:row.email,staffId:'staff',role:'user'};
+  assert.equal((await call('287082')).status,403);
+  session.user={...session.user,role:'cto',accessVersion:1};
+  assert.equal((await call('000000')).status,403);
+  assert.equal((await call('287082')).status,200);
+  assert.ok(await require('bcryptjs').compare('fixture-backup-password',row.password));
+  const {authOptions}=load('./lib/auth');
+  const token=await authOptions.callbacks.jwt({token:{email:row.email},user:{id:'staff',email:row.email},account:{provider:'credentials'}});
+  assert.equal(token.sub,'subject');
+  assert.equal(token.staffId,'staff');
+  assert.equal(token.needsMfa,true);
+  assert.equal(token.role,'user');
+});
+
+test('verified Google can link a password account without replacing its commerce ID', async t => {
+  const User = load('@/lib/User').default;
+  const {authOptions:{callbacks}} = load('./lib/auth');
+  const row = {_id:'customer-id',email:'buyer@example.org',provider:'credentials',emailVerified:false,password:'unverified-password',role:'user'};
+  t.mock.method(User,'findOne',()=>({select(){return this;},lean:async()=>row}));
+  t.mock.method(User,'updateOne',async (filter, update)=>{
+    if (row.googleSubject && !filter.$or.some(q=>q.googleSubject===row.googleSubject)) return {matchedCount:0};
+    Object.assign(row,update.$set);
+    for(const key of Object.keys(update.$unset||{}))delete row[key];
+    if(update.$inc)row.accessVersion=(row.accessVersion||0)+update.$inc.accessVersion;
+    return {matchedCount:1};
+  });
+  const user={id:'google-id',email:row.email};
+  const account={provider:'google',providerAccountId:'google-id'};
+  assert.equal(await callbacks.signIn({user,account,profile:{email_verified:false}}),false);
+  assert.equal(await callbacks.signIn({user,account,profile:{email_verified:true}}),true);
+  assert.equal(row.password,undefined);
+  assert.equal(row.googleSubject,'google-id');
+  assert.equal(await callbacks.signIn({user,account:{...account,providerAccountId:'other'},profile:{email_verified:true}}),false);
+  const token=await callbacks.jwt({token:{email:row.email},user,account});
+  assert.equal(token.sub,'customer-id');
+  assert.equal(token.role,'user');
+});
