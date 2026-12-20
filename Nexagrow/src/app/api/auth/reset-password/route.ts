@@ -29,9 +29,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (password.length > 128) {
+    if (Buffer.byteLength(password, 'utf8') > 72) {
       return NextResponse.json(
-        { message: 'Password must be 128 characters or fewer.' },
+        { message: 'Password must be 72 UTF-8 bytes or fewer.' },
         { status: 400 }
       );
     }
@@ -47,10 +47,12 @@ export async function POST(req: NextRequest) {
     const updatedUser = await User.findOneAndUpdate(
       {
         resetPasswordTokenHash: tokenHash,
+        $nor: [{ provider: { $in: ['google', 'yahoo'] }, role: { $in: ['cto','founder','business','admin','support','marketing','content'] } }],
         resetPasswordExpires: { $gt: new Date() },
       },
       {
         $set: { password: hashedPassword },
+        $inc: { accessVersion: 1 },
         $unset: { resetPasswordTokenHash: 1, resetPasswordExpires: 1 },
       },
       { new: true }
@@ -68,7 +70,7 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     );
   } catch (error) {
-    console.error('[ResetPassword] Error:', error);
+    console.error('[ResetPassword] Request failed');
     return NextResponse.json({ message: 'Something went wrong.' }, { status: 500 });
   }
 }

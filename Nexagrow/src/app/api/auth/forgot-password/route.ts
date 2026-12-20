@@ -37,44 +37,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Service temporarily unavailable.' }, { status: 503 });
     }
 
-    const user = await User.findOne({ email: normalizedEmail });
-    if (!user) {
-      return NextResponse.json({ message: GENERIC_SUCCESS_MESSAGE }, { status: 200 });
-    }
-
-    if (
-      user.resetPasswordExpires &&
-      user.resetPasswordExpires.getTime() - Date.now() > RESET_TTL_MS - RESEND_COOLDOWN_MS
-    ) {
-      return NextResponse.json({ message: GENERIC_SUCCESS_MESSAGE }, { status: 200 });
-    }
-
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-
-    user.resetPasswordTokenHash = tokenHash;
-    user.resetPasswordExpires = new Date(Date.now() + RESET_TTL_MS);
-    await user.save();
+    const user = await User.findOneAndUpdate({
+      email: normalizedEmail,
+      $or: [
+        { resetPasswordExpires: null },
+        { resetPasswordExpires: { $lte: new Date(Date.now() + RESET_TTL_MS - RESEND_COOLDOWN_MS) } },
+      ],
+      // Google/Yahoo staff must recover access through their enrolled identity provider.
+      $nor: [{ provider: { $in: ['google', 'yahoo'] }, role: { $in: ['cto','founder','business','admin','support','marketing','content'] } }],
+    }, { $set: {
+      resetPasswordTokenHash: tokenHash,
+      resetPasswordExpires: new Date(Date.now() + RESET_TTL_MS),
+    } }, { new: true });
+    if (!user) return NextResponse.json({ message: GENERIC_SUCCESS_MESSAGE });
 
     const baseUrl = (process.env.NEXTAUTH_URL || BRAND.url).replace(/\/$/, '');
     const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
 
     try {
       await sendPasswordResetEmail(user.email, resetUrl);
-    } catch (mailError) {
-      console.error('[ForgotPassword] Failed to send email:', mailError);
-      user.resetPasswordTokenHash = null;
-      user.resetPasswordExpires = null;
-      await user.save();
-      return NextResponse.json(
-        { message: 'Unable to send reset email right now. Please try again later.' },
-        { status: 502 }
-      );
+    } catch {
+      console.error('[ForgotPassword] Email delivery failed');
+      await User.updateOne({ _id: user._id, resetPasswordTokenHash: tokenHash },
+        { $unset: { resetPasswordTokenHash: 1, resetPasswordExpires: 1 } });
+      return NextResponse.json({ message: GENERIC_SUCCESS_MESSAGE });
     }
 
     return NextResponse.json({ message: GENERIC_SUCCESS_MESSAGE }, { status: 200 });
   } catch (error) {
-    console.error('[ForgotPassword] Error:', error);
+    console.error('[ForgotPassword] Request failed');
     return NextResponse.json({ message: 'Something went wrong.' }, { status: 500 });
   }
 }

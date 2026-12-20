@@ -762,3 +762,45 @@ test('97% refund limit applies once to online payments only', () => {
   assert.equal(remainingRefund(100000, 100000), 0);
   assert.equal(remainingRefund(100050, 0), 97049);
 });
+
+test('password reset claims the cooldown atomically and consumes the token while invalidating staff access', async t => {
+  const User = load('@/lib/User').default;
+  const originalKey = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = 'fixture';
+  t.after(() => {
+    if (originalKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = originalKey;
+  });
+  let claim;
+  let tokenHash;
+  let consumed = false;
+  t.mock.method(User, 'findOneAndUpdate', async (filter, update) => {
+    if (filter.email) {
+      assert.ok(filter.$or);
+      assert.ok(filter.$nor);
+      if (claim) return null;
+      claim = update.$set;
+      tokenHash = claim.resetPasswordTokenHash;
+      return { _id: 'fixture', email: 'buyer@example.org' };
+    }
+    assert.ok(filter.$nor);
+    assert.equal(update.$inc.accessVersion, 1);
+    if (consumed || filter.resetPasswordTokenHash !== tokenHash) return null;
+    consumed = true;
+    return { _id: 'fixture' };
+  });
+  let rawToken;
+  let emails = 0;
+  t.mock.method(global, 'fetch', async (_url, options) => {
+    emails++;
+    rawToken = JSON.parse(options.body).text.match(/token=([a-f0-9]{64})/)[1];
+    return Response.json({ id: 'fixture' });
+  });
+  const forgot = load('@/app/api/auth/forgot-password/route').POST;
+  const reset = load('@/app/api/auth/reset-password/route').POST;
+  await Promise.all([forgot(request({ email: 'buyer@example.org' })), forgot(request({ email: 'buyer@example.org' }))]);
+  assert.equal(emails, 1);
+  assert.equal(crypto.createHash('sha256').update(rawToken).digest('hex'), tokenHash);
+  assert.equal((await reset(request({ token: rawToken, password: 'fixture-password' }))).status, 200);
+  assert.equal((await reset(request({ token: rawToken, password: 'fixture-password' }))).status, 400);
+});
