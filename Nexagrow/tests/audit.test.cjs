@@ -250,6 +250,11 @@ test('OAuth proof, provider binding, MFA challenge and token revocation', async 
     lastStep = update.$set.lastStep;
     return { modifiedCount: 1 };
   };
+  const wrongProvider = await callbacks.jwt({ token: {}, user: { ...user, id: row._id },
+    account: { provider: 'credentials' } });
+  assert.equal(wrongProvider.role, 'user');
+  assert.equal(wrongProvider.staffId, undefined);
+  assert.equal(wrongProvider.needsMfa, false);
   const token = await callbacks.jwt({ token: { email: user.email }, user, account });
   assert.equal(token.role, 'user');
   assert.equal(token.needsMfa, true);

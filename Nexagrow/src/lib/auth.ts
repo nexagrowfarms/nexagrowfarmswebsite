@@ -144,7 +144,7 @@ export const authOptions: AuthOptions = {
           if (!user) {
             return null;
           }
-          if (!user?.password) {
+          if (!user?.password || (isStaff(user.role) && user.provider !== 'credentials')) {
             return null;
           }
           const ok = await bcrypt.compare(credentials.password, user.password);
@@ -207,7 +207,7 @@ export const authOptions: AuthOptions = {
           .select('provider providerSubject role accessVersion').lean<IUser | null>();
         if (!dbUser || !isStaff(dbUser.role)) throw new Error();
         const id = String(dbUser._id);
-        if (account && (account.provider === 'credentials' ? user.id === id :
+        if (account && (account.provider === 'credentials' ? dbUser.provider === 'credentials' && user.id === id :
             account.provider === dbUser.provider && account.providerAccountId === dbUser.providerSubject)) {
           token.staffId = id;
           token.accessVersion = dbUser.accessVersion ?? 0;
