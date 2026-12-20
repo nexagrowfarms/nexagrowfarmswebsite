@@ -1,3 +1,6 @@
+import { published } from '@/lib/published';
+import Image from 'next/image';
+import InstagramPost from '@/components/InstagramPost';
 import { pageMeta } from '@/lib/seo';
 
 import React from 'react';
@@ -8,12 +11,17 @@ import Link from 'next/link';
 import { blogPostsBySlug } from '@/lib/blogPosts';
 import BlogArticleContent from '@/components/BlogArticleContent';
 
+export const dynamic = 'force-dynamic';
+
 type Props = { params: Promise<{ slug: string }> };
 
 async function article({ params }: Props) {
   const { slug } = await params;
-  if (!Object.hasOwn(blogPostsBySlug, slug)) notFound();
-  return blogPostsBySlug[slug];
+  if (Object.hasOwn(blogPostsBySlug, slug)) return blogPostsBySlug[slug];
+  const [story] = await published('story', slug);
+  if (!story) notFound();
+  return { ...story, excerpt: story.body.slice(0, 155), category: 'Farm journal', date: '',
+    readTime: Math.max(1, Math.ceil(story.body.split(/\s+/).length / 200)) + ' min' };
 }
 
 export async function generateMetadata(props: Props) {
@@ -43,10 +51,14 @@ export default async function BlogPostPage(props: Props) {
             <span>{post.date}</span>
             <span>{post.readTime} read</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold mb-8" style={{ color: 'var(--leaf-900)' }}>
+          <h1 className="[overflow-wrap:anywhere] text-3xl sm:text-4xl font-bold mb-8" style={{ color: 'var(--leaf-900)' }}>
             {post.title}
           </h1>
-          <BlogArticleContent blocks={post.blocks} />
+          {'blocks' in post ? <BlogArticleContent blocks={post.blocks} /> : <>
+            {post.image && <Image className="w-full h-auto rounded-xl mb-6" src={post.image} width={960} height={640} alt=""/>}
+            <p className="whitespace-pre-wrap leading-8 [overflow-wrap:anywhere]">{post.body}</p>
+            {post.instagram && <InstagramPost url={post.instagram}/>}
+          </>}
         </article>
       </div>
     </div>

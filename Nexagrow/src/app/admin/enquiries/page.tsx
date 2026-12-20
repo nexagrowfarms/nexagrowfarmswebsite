@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { operations } from '@/lib/roles';
 import { useSession, signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { Eye, Edit, Calendar, User, Package, Filter, Lock, Plus, X } from 'lucide-react';
@@ -61,7 +62,7 @@ type EnquiryStatus = 'new' | 'in-progress' | 'completed' | 'cancelled';
 export default function AdminEnquiriesPage(): React.JSX.Element {
   const router = useRouter();
   const { data: session, status } = useSession();
-  const isAdmin = status === 'authenticated' && session?.user?.role === 'admin';
+  const isAdmin = status === 'authenticated' && operations(session?.user?.role);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [stats, setStats] = useState<Partial<Stats>>({});
   const [loading, setLoading] = useState<boolean>(true);

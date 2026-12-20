@@ -1,3 +1,5 @@
+import { published } from '@/lib/published';
+import Campaigns from '@/components/Campaigns';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowUpRight, Leaf, HandHeart, PackageCheck, Tractor } from 'lucide-react';
@@ -21,7 +23,7 @@ const features = [
 ];
 
 export default async function Home() {
-  const items = await catalogue();
+  const [items, slides] = await Promise.all([catalogue(), published('banner')]);
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={structured({
       '@context': 'https://schema.org', '@type': 'Organization', name: BRAND.name, legalName: BRAND.legalName,
@@ -29,7 +31,7 @@ export default async function Home() {
     })}/>
     <Navbar/>
     <main className="ng">
-      <Hero/>
+      <Campaigns slides={slides}><Hero/></Campaigns>
       <section className="ng-features" aria-label="Our process"><div className="ng-wrap">
         {features.map(({ icon: Icon, title, sub }) => <div key={title}><Icon size={33} strokeWidth={1.35}/><div><strong>{title}</strong><span>{sub}</span></div></div>)}
       </div></section>

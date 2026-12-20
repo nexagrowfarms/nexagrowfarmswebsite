@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession, type Session } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
+import { operations, isStaff } from './roles';
 import User from '@/lib/User';
 
 type AdminCheckSuccess = {
@@ -20,13 +21,18 @@ export type AdminCheckResult = AdminCheckSuccess | AdminCheckFailure;
  * Verifies whether a NextAuth session belongs to an active, verified admin in MongoDB.
  * Never approves by email alone, and reflects role revocations immediately.
  */
-export async function isSessionAdmin(session: Session | null): Promise<boolean> {
-  if (!session?.user?.email || !session.user.staffId || session.user.role !== 'admin') return false;
+export async function isSessionAdmin(session: Session | null) {
+  return operations(session?.user?.role) && isSessionStaff(session);
+}
+
+export async function isSessionStaff(session: Session | null): Promise<boolean> {
+  if (!session?.user?.email || !session.user.staffId || !isStaff(session.user.role)) return false;
   try {
     if (!await connectDB()) return false;
     return Boolean(await User.exists({
       _id: session.user.staffId, email: session.user.email.trim().toLowerCase(),
-      role: 'admin', emailVerified: true,
+      role: session.user.role, emailVerified: true,
+      accessVersion: session.user.accessVersion || { $in: [0, null] },
     }));
   } catch {
     return false;

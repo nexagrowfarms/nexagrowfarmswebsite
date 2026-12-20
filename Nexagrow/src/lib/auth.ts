@@ -9,6 +9,7 @@ import User, { IUser, UserRole } from "./User";
 import { createHash } from 'node:crypto';
 import bcrypt from "bcryptjs";
 
+import { isStaff } from './roles';
 import { staffKey, verifyStaffCode } from './staffMfa';
 
 // Extend the Session, User, and JWT types to include id and role
@@ -22,6 +23,7 @@ declare module "next-auth" {
       role?: UserRole;
       needsMfa?: boolean;
       staffId?: string;
+      accessVersion?: number;
     };
   }
 
@@ -33,6 +35,7 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     staffId?: string;
+    accessVersion?: number;
     needsMfa?: boolean;
     mfaUntil?: number;
     mfaKeyId?: string;
@@ -200,16 +203,17 @@ export const authOptions: AuthOptions = {
       const email = (user?.email ?? token.email)?.toLowerCase().trim();
       try {
         if (!email || !await connectDB()) throw new Error();
-        const dbUser = await User.findOne({ email, role: 'admin', emailVerified: true })
-          .select('provider providerSubject').lean<IUser | null>();
-        if (!dbUser) throw new Error();
+        const dbUser = await User.findOne({ email, emailVerified: true })
+          .select('provider providerSubject role accessVersion').lean<IUser | null>();
+        if (!dbUser || !isStaff(dbUser.role)) throw new Error();
         const id = String(dbUser._id);
         if (account && (account.provider === 'credentials' ? user.id === id :
             account.provider === dbUser.provider && account.providerAccountId === dbUser.providerSubject)) {
           token.staffId = id;
+          token.accessVersion = dbUser.accessVersion ?? 0;
         }
         const key = staffKey(id);
-        if (token.staffId !== id || !key) throw new Error();
+        if (token.staffId !== id || token.accessVersion !== (dbUser.accessVersion ?? 0) || !key) throw new Error();
         // Rotating a staff key must invalidate challenges completed with the previous key.
         const keyId = createHash('sha256').update(key).digest('hex');
         if (token.mfaKeyId !== keyId) delete token.mfaUntil;
@@ -217,7 +221,7 @@ export const authOptions: AuthOptions = {
           token.mfaKeyId = keyId;
           token.mfaUntil = Date.now() + 8 * 3600000;
         }
-        if ((token.mfaUntil ?? 0) > Date.now()) token.role = 'admin';
+        if ((token.mfaUntil ?? 0) > Date.now()) token.role = dbUser.role;
         else token.needsMfa = true;
       } catch {
         delete token.mfaUntil;
@@ -231,6 +235,7 @@ export const authOptions: AuthOptions = {
         session.user.id = (token.sub ?? token.id) as string;
         session.user.needsMfa = token.needsMfa;
         session.user.staffId = token.staffId;
+        session.user.accessVersion = token.accessVersion;
         session.user.role = token.role ?? "user";
       }
       return session;

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { isStaff, operations } from '@/lib/roles';
 import { getToken } from 'next-auth/jwt';
 
 export async function middleware(req: NextRequest) {
@@ -14,10 +15,13 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (!token.staffId || (token.role !== 'admin' && !token.needsMfa)) {
+  if (!token.staffId || (!isStaff(token.role) && !token.needsMfa)) {
     return NextResponse.redirect(new URL('/', req.url));
   }
 
+  if (!operations(token.role) && !token.needsMfa && req.nextUrl.pathname !== '/admin/staff') {
+    return NextResponse.redirect(new URL('/admin/staff', req.url));
+  }
   return NextResponse.next();
 }
 

@@ -1,4 +1,4 @@
-const paths = /^\/(?:checkout|cart|account|my-orders|wishlist|collections\/moringa|products\/[a-f0-9]{24}|admin(?:\/(?:orders|enquiries))?)?$/;
+const paths = /^\/(?:checkout|cart|account|my-orders|wishlist|collections\/moringa|products\/[a-f0-9]{24}|admin(?:\/(?:orders|enquiries|staff))?)?$/;
 
 export function loginDestination(value: string | null, origin: string) {
   if (!value) return '/';

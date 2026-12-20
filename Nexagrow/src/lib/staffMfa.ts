@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { roles } from './roles';
 import User from './User';
 
 // One independently provisioned Base32 authenticator key per MongoDB user ID.
@@ -20,7 +21,7 @@ export function matchesCode(key: Buffer, step: number, code: string) {
 export async function verifyStaffCode(id: string, key: Buffer, code: unknown) {
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return false;
   const step = Math.floor(Date.now() / 30000);
-  const staff = { _id: id, role: 'admin', emailVerified: true };
+  const staff = { _id: id, role: { $in: roles.filter(role => role !== 'user') }, emailVerified: true };
   const attempted = await User.updateOne({
     ...staff, $or: [{ lastAttempt: null }, { lastAttempt: { $lte: new Date(Date.now() - 5000) } }],
   }, { $set: { lastAttempt: new Date() } });

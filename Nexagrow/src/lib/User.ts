@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
-export type UserRole = 'user' | 'admin';
+import { roles, type Role } from './roles';
+export type UserRole = Role;
 
 export interface IUser {
   _id?: mongoose.Types.ObjectId;
@@ -11,6 +12,8 @@ export interface IUser {
   provider: 'credentials' | 'google' | 'yahoo';
   emailVerified?: boolean;
   role?: UserRole;
+  accessVersion?: number;
+  accessHistory?: { by: string; at: Date; previous: string; next: string }[];
   providerSubject?: string;
   lastStep?: number;
   lastAttempt?: Date;
@@ -46,9 +49,11 @@ const userSchema = new mongoose.Schema<IUser>(
     providerSubject: String,
     lastStep: Number,
     lastAttempt: Date,
+    accessVersion: { type: Number, default: 0 },
+    accessHistory: [{ by: String, at: Date, previous: String, next: String }],
     role: {
       type: String,
-      enum: ['user', 'admin'],
+      enum: roles,
       default: 'user',
     },
     resetPasswordTokenHash: { type: String, default: null },

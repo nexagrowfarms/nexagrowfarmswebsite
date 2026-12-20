@@ -45,7 +45,28 @@ interface IShippingAddress {
   landmark?: string;
 }
 
+export interface RefundRequest {
+  id: string;
+  amount: number; // paise
+  reason: string;
+  state: 'requested' | 'submitting' | 'pending' | 'processed' | 'failed' | 'rejected';
+  requestedBy: string;
+  requestedAt: Date;
+  reviewedBy?: string;
+  reviewedAt?: Date;
+  providerId?: string;
+  finishedAt?: Date;
+}
+
+const refundSchema = new Schema<RefundRequest>({
+  id: String, amount: Number, reason: String, state: String,
+  requestedBy: String, requestedAt: Date, reviewedBy: String, reviewedAt: Date,
+  providerId: String, finishedAt: Date,
+}, { _id: false });
+
 export interface IOrder {
+  refundRequest?: RefundRequest;
+  refundHistory?: RefundRequest[];
   _id?: string;
   orderId: string; // Custom order ID (e.g., ORD-2024-001)
   userId: string;
@@ -154,6 +175,8 @@ const OrderSchema = new Schema<IOrder>({
   refundStatus: { type: String, enum: ['none', 'pending', 'refunded'], default: 'none' },
   refundAmount: { type: Number, default: 0 },
   processedRefundAmount: Number,
+  refundRequest: refundSchema,
+  refundHistory: { type: [refundSchema], default: undefined },
   subtotal: { type: Number, required: true },
   shippingCost: { type: Number, required: true, default: 0 },
   tax: { type: Number, required: true, default: 0 },

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { isStaff } from '@/lib/roles';
 import { BRAND } from '@/lib/brand';
 import { displayName, type ShopItem } from '@/lib/productDetails';
 import { FREE_SHIPPING } from '@/lib/checkoutTotals';
@@ -85,6 +86,7 @@ export default function Navbar() {
         </> : <nav className="grid gap-5 text-lg">
           {panel === 'menu' && navigation}
           {session ? <>
+            {(session.user.needsMfa || isStaff(session.user.role)) && <Link href="/admin/staff" onClick={close}>Staff dashboard</Link>}
             <Link href="/account" onClick={close}>My account</Link><Link href="/my-orders" onClick={close}>My orders</Link>
             <button className="text-left" onClick={() => signOut({ callbackUrl: '/' })}>Sign out</button>
           </> : <Link href="/login" onClick={close}>Sign in</Link>}

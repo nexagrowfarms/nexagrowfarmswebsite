@@ -143,11 +143,12 @@ test('pack edits, resize and removal survive reload in either order', async () =
 test('staff role is checked again, fails closed and requires an MFA session', async () => {
   const User = load('@/lib/User').default;
   const { isSessionAdmin } = load('@/lib/adminAuth');
-  const staff = { user: { staffId: 'staff', email: 'staff@example.org', role: 'admin' } };
-  let row = { _id: 'staff', email: staff.user.email, role: 'admin', emailVerified: true };
+  const staff = { user: { staffId: 'staff', email: 'staff@example.org', role: 'admin', accessVersion: 1 } };
+  let row = { _id: 'staff', email: staff.user.email, role: 'admin', emailVerified: true, accessVersion: 1 };
   User.exists = async query => Object.keys(query).every(k => row[k] === query[k]);
   assert.equal(await isSessionAdmin(staff), true);
   assert.equal(await isSessionAdmin({ user: { ...staff.user, role: 'user' } }), false);
+  assert.equal(await isSessionAdmin({ user: { ...staff.user, accessVersion: 2 } }), false);
   row.emailVerified = false;
   assert.equal(await isSessionAdmin(staff), false);
   row = { ...row, emailVerified: true, role: 'user' };
@@ -262,6 +263,9 @@ test('OAuth proof, provider binding, MFA challenge and token revocation', async 
   assert.equal(active.user.role, 'admin');
   assert.equal(active.user.needsMfa, false);
   assert.equal(active.user.mfaKeyId, undefined);
+  row.accessVersion = 2;
+  assert.equal((await callbacks.jwt({ token: { ...token } })).role, 'user');
+  row.accessVersion = 0;
   now += 8 * 3600000;
   assert.equal((await callbacks.jwt({ token: { ...token } })).role, 'user');
   now = 59000;
@@ -352,7 +356,8 @@ test('base prices, mixed GST rates and decimal currency agree between cart and s
   }
 });
 
-test('checkout to signed capture and delayed partial and full refunds', async () => {
+test('checkout to signed capture and delayed partial and full refunds', async t => {
+  t.mock.method(Order, 'updateOne', async () => ({ modifiedCount: 0 }));
   const { cartTotals } = load('@/lib/checkoutTotals');
   const cartItems = [{ product, quantity: 1, selectedPricing: pricing[0] }];
   const totals = cartTotals(cartItems);
@@ -445,4 +450,259 @@ test('product evidence fields are allowlisted and legacy claims stay out of disp
   assert.equal(parseDetails({ report: 'javascript:alert(1)' }), null);
   assert.equal(parseDetails({ labelImage: 'https://bad.example/p.png' }), null);
   assert.equal(displayName('Organic Moringa Leaf Powder (100g Sachet)'), 'Moringa Leaf Powder');
+});
+
+test('staff hierarchy checks both sides of every role change', () => {
+  const { roles, canChange, finance } = load('@/lib/roles');
+  const teams = ['user', 'support', 'content', 'marketing'];
+  const grantable = { business: teams, admin: teams, founder: [...teams, 'business', 'admin'],
+    cto: [...teams, 'business', 'admin', 'founder'] };
+  for (const actor of roles) {
+    assert.equal(finance(actor), ['cto', 'founder'].includes(actor));
+    const targets = grantable[actor] || [];
+    for (const current of roles) for (const next of roles) {
+      assert.equal(canChange(actor, current, next),
+        next !== 'admin' && current !== next && targets.includes(current) && targets.includes(next),
+        [actor, current, next].join(' / '));
+    }
+  }
+});
+
+test('only managers review and senior approval or removal takes precedence', () => {
+  const { canDecide, canSubmit } = load('@/lib/roles');
+  assert.ok(canSubmit('content', 'story') && canSubmit('marketing', 'banner'));
+  assert.ok(!canSubmit('content', 'banner') && !canSubmit('marketing', 'story'));
+  for (const kind of ['story', 'banner', 'decision']) {
+    for (const role of ['user', 'marketing', 'content', 'support']) assert.ok(!canDecide(role, kind));
+    assert.equal(canDecide('business', kind), kind !== 'decision');
+    assert.ok(!canDecide('business', kind, 'founder'));
+    assert.ok(canDecide('founder', kind, 'business'));
+    assert.ok(!canDecide('founder', kind, 'cto'));
+    assert.ok(canDecide('cto', kind, 'founder'));
+  }
+  const { instagramEmbed } = load('@/lib/editorial');
+  assert.equal(instagramEmbed('https://instagram.com/reel/Ab_c/?utm=abc'), 'https://www.instagram.com/reel/Ab_c/');
+  assert.equal(instagramEmbed('https://www.instagram.com.other.example/p/abc/'), '');
+  assert.equal(instagramEmbed('https://instagram.com/p/abc/other'), '');
+});
+
+test('dashboard enforces read-only support access and team separation on the server', async t => {
+  const User = load('@/lib/User').default;
+  const { POST } = load('@/app/api/staff/route');
+  const { requireAdmin } = load('@/lib/adminAuth');
+  const previous = session.user;
+  t.after(() => { session.user = previous; });
+  t.mock.method(User, 'exists', async query => query.role === session.user.role);
+  t.mock.method(Order, 'findOne', (filter, fields) => {
+    assert.deepEqual(filter, { orderId: 'ORD-TEST' });
+    assert.match(fields, /paymentStatus/);
+    assert.match(fields, /shippingAddress.phone/);
+    assert.doesNotMatch(fields, /totalAmount|razorpay|adminNotes|addressLine/);
+    return { lean: async () => filter };
+  });
+  const post = data => POST({ ...request(data), headers: new Headers({ 'content-type': 'application/json' }) });
+  for (const role of ['support', 'content', 'marketing', 'user']) {
+    session.user = { id: 'fixture', staffId: 'fixture', email: 'test@example.org', role, accessVersion: 1 };
+    assert.equal((await requireAdmin()).ok, false);
+    assert.equal((await post({ action: 'lookup', orderId: 'ORD-TEST' })).status, role === 'support' ? 200 : 403);
+    assert.equal((await post({ action: 'access', current: 'user', next: 'business' })).status, 403);
+    assert.equal((await post({ action: 'review', state: 'approved' })).status, 403);
+    assert.equal((await post({ action: 'submit', kind: role === 'content' ? 'banner' : 'story' })).status, 403);
+  }
+});
+
+test('role assignment needs a fresh code, records who acted and invalidates old sessions', async t => {
+  const User = load('@/lib/User').default;
+  const { POST } = load('@/app/api/staff/route');
+  const previous = session.user;
+  const keys = process.env.ADMIN_TOTP_KEYS;
+  t.after(() => {
+    session.user = previous;
+    if (keys === undefined) delete process.env.ADMIN_TOTP_KEYS;
+    else process.env.ADMIN_TOTP_KEYS = keys;
+  });
+  process.env.ADMIN_TOTP_KEYS = JSON.stringify({ staff: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', target: 'A'.repeat(32) });
+  t.mock.method(Date, 'now', () => 59000);
+  session.user = { staffId: 'staff', email: 'cto@example.org', role: 'cto', accessVersion: 1 };
+  t.mock.method(User, 'exists', async () => true);
+  t.mock.method(User, 'findOne', query => ({
+    select() { return this; },
+    lean: async () => ({ _id: 'target', role: query.role, accessVersion: 3, emailVerified: true }),
+  }));
+  const writes = [];
+  t.mock.method(User, 'updateOne', async (filter, update) => {
+    if (filter._id === 'target') writes.push({ filter, update });
+    return { modifiedCount: 1 };
+  });
+  const assign = code => POST({ ...request({ action: 'access', email: 'owner@example.org', current: 'user', next: 'founder', code }),
+    headers: new Headers({ 'content-type': 'application/json' }) });
+  assert.equal((await assign('000000')).status, 403);
+  assert.equal(writes.length, 0);
+  assert.equal((await assign('287082')).status, 200);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].filter.accessVersion, 3);
+  assert.equal(writes[0].filter.role, 'user');
+  assert.equal(writes[0].update.$inc.accessVersion, 1);
+  assert.equal(writes[0].update.$set.role, 'founder');
+  assert.equal(writes[0].update.$push.accessHistory.by, 'staff');
+});
+
+test('founder can reverse a business review and public reads require approval', async t => {
+  const User = load('@/lib/User').default;
+  const { Publication } = load('@/models/Publication');
+  const { POST } = load('@/app/api/staff/route');
+  const { published } = load('@/lib/published');
+  const previous = session.user;
+  t.after(() => { session.user = previous; });
+  session.user = { staffId: 'staff', email: 'owner@example.org', role: 'founder', accessVersion: 1 };
+  t.mock.method(User, 'exists', async () => true);
+  const row = { _id: productId, kind: 'story', state: 'removed', reviewer: 'business', updatedAt: new Date() };
+  t.mock.method(Publication, 'findById', async () => row);
+  t.mock.method(Publication, 'updateOne', async (filter, update) => {
+    assert.equal(filter.updatedAt, row.updatedAt);
+    Object.assign(row, update.$set);
+    return { modifiedCount: 1 };
+  });
+  t.mock.method(Publication, 'find', filter => ({
+    sort() { return this; }, limit() { return this; },
+    lean: async () => Object.keys(filter).every(k => filter[k] === row[k]) ? [row] : [],
+  }));
+  const review = state => POST({ ...request({ action: 'review', id: productId, updatedAt: row.updatedAt.toISOString(), state }),
+    headers: new Headers({ 'content-type': 'application/json' }) });
+  assert.equal((await published('story')).length, 0);
+  assert.equal((await review('approved')).status, 200);
+  assert.equal((await published('story', 'post-' + productId)).length, 1);
+  session.user.role = 'business';
+  assert.equal((await review('removed')).status, 403);
+  session.user.role = 'cto';
+  assert.equal((await review('removed')).status, 200);
+  assert.equal((await published('story')).length, 0);
+});
+
+test('paid order to requested, reviewed, submitted and reconciled refunds with timeouts and duplicate events', async t => {
+  const previous = session.user;
+  const keys = process.env.ADMIN_TOTP_KEYS;
+  t.after(() => {
+    session.user = previous;
+    if (keys === undefined) delete process.env.ADMIN_TOTP_KEYS;
+    else process.env.ADMIN_TOTP_KEYS = keys;
+  });
+  const User = load('@/lib/User').default;
+  t.mock.method(User, 'exists', async () => true);
+  t.mock.method(User, 'updateOne', async () => ({ modifiedCount: 1 }));
+  t.mock.method(Date, 'now', () => 59000);
+  process.env.ADMIN_TOTP_KEYS = JSON.stringify({ staff: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' });
+  const payment = { id: 'pay_demo', order_id: 'order_demo', amount: 38400, currency: 'INR',
+    status: 'captured', captured: true, amount_refunded: 0 };
+  const record = { _id: 'fixture', orderId: 'ORD-TEST', paymentStatus: 'paid', paymentMethod: 'razorpay',
+    orderStatus: 'delivered', userId: 'buyer', totalAmount: 384, currency: 'INR', razorpayPaymentId: payment.id,
+    razorpayOrderId: payment.order_id, refundHistory: [] };
+  const refunds = [];
+  const submissions = [];
+  mocks.razorpay = class {
+    payments = { fetch: async () => payment, fetchMultipleRefund: async () => ({ items: refunds }) };
+  };
+  const matches = filter => Object.entries(filter).every(([k,v]) => {
+    if (k === '$or') return v.some(matches);
+    const value = k.split('.').reduce((o,key) => o?.[key],record) ?? null;
+    return v?.$in ? v.$in.includes(value) : value === v;
+  });
+  t.mock.method(Order, 'findOne', async filter => matches(filter) ? structuredClone(record) : null);
+  t.mock.method(Order, 'updateOne', async (filter, patch) => {
+    if (!matches(filter)) return { modifiedCount: 0 };
+    if (patch.$push) record.refundHistory.push(patch.$push.refundHistory);
+    for (const [key,value] of Object.entries(patch.$set)) {
+      if (key.includes('.')) record.refundRequest[key.split('.')[1]] = value;
+      else record[key] = value;
+    }
+    return { modifiedCount: 1 };
+  });
+  t.mock.method(Order, 'findOneAndUpdate', async (filter, patch) =>
+    matches(filter) ? Object.assign(record, patch.$set) : null);
+  t.mock.method(global, 'fetch', async (url, opts) => {
+    if (opts.method === 'GET') return Response.json(url.includes('?') ? { items: refunds } : payment);
+    assert.equal(url, 'https://api.razorpay.com/v1/payments/pay_demo/refund');
+    const data = JSON.parse(opts.body);
+    assert.equal(opts.headers['X-Refund-Idempotency'], data.receipt);
+    submissions.push(data);
+    const refund = { id: 'rfnd_' + submissions.length, payment_id: payment.id,
+      amount: data.amount, receipt: data.receipt, currency: 'INR', status: 'pending' };
+    refunds.push(refund);
+    if (submissions.length === 1) throw Error('response lost');
+    return Response.json(refund);
+  });
+  const { POST } = load('@/app/api/refunds/route');
+  const webhook = load('@/app/api/razorpay/webhook/route').POST;
+  const post = (action, amount = 10000, code = '287082') => POST(new Request('https://example.org/api/refunds', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action, amount, code, id: record.refundRequest?.id, orderId: record.orderId, reason: 'Damaged pack' }),
+  }));
+  const deliver = (entity, status) => {
+    entity.status = status;
+    const body = JSON.stringify({ event: 'refund.' + status, payload: { refund: { entity } } });
+    return webhook(new Request('https://example.org', { method: 'POST', body,
+      headers: { 'x-razorpay-signature': sign('hook',body) } }));
+  };
+  session.user = { id: 'other' };
+  assert.equal((await post('request')).status,404);
+  session.user.id = 'buyer';
+  assert.equal((await post('request', 38401)).status,400);
+  assert.equal((await post('request')).status,200);
+  assert.equal((await post('request')).status,409);
+  assert.equal((await post('approve')).status,403);
+  session.user = { id: 'agent', staffId: 'staff', role: 'support', email: 'test@example.org' };
+  assert.equal((await post('approve')).status,403);
+  session.user.role = 'business';
+  assert.equal((await post('reject')).status,200);
+  session.user.role = 'support';
+  assert.equal((await post('request')).status,200);
+  session.user.role = 'founder';
+  assert.equal((await post('approve', 10000, '000000')).status,403);
+  assert.equal((await post('approve')).status,503);
+  assert.equal(record.refundRequest.state,'submitting');
+  assert.equal((await post('retry')).status,200);
+  assert.equal(submissions.length,1);
+  assert.equal((await post('approve')).status,409);
+  assert.equal((await deliver(refunds[0],'failed')).status,200);
+  assert.equal(record.refundRequest.state,'failed');
+  assert.equal((await post('request')).status,200);
+  assert.equal((await post('approve')).status,200);
+  payment.amount_refunded = 10000;
+  for (let i=0;i<2;i++) assert.equal((await deliver(refunds[1],'processed')).status,200);
+  assert.equal(record.processedRefundAmount,100);
+  assert.equal(record.refundRequest.state,'processed');
+  assert.equal((await post('request',28401)).status,400);
+  session.user.role = 'cto';
+  assert.equal((await post('request',28400)).status,200);
+  assert.equal((await post('approve')).status,200);
+  payment.status = 'refunded';
+  payment.amount_refunded = 38400;
+  assert.equal((await deliver(refunds[2],'processed')).status,200);
+  assert.equal(record.refundStatus,'refunded');
+  assert.equal(record.processedRefundAmount,384);
+  assert.equal((await post('request',1)).status,400);
+  assert.deepEqual(record.refundHistory.map(x => x.state),['rejected','failed','processed']);
+});
+
+test('customer cancellation reserves the outstanding balance without issuing a refund', async t => {
+  const previous = session.user;
+  t.after(() => { session.user = previous; });
+  session.user = { id: 'buyer' };
+  const record = { userId: 'buyer', orderId: 'ORD-CANCEL', orderStatus: 'confirmed', paymentMethod: 'razorpay',
+    paymentStatus: 'paid', totalAmount: 384, processedRefundAmount: 100 };
+  t.mock.method(Order, 'findOne', async q => q.userId === record.userId && q.orderId === record.orderId ? record : null);
+  t.mock.method(Order, 'findOneAndUpdate', async (filter, patch) => {
+    assert.equal(filter.processedRefundAmount, 100);
+    return Object.assign(record,patch);
+  });
+  const cancel = load('@/app/api/orders/route').DELETE;
+  const call = () => cancel(new Request('https://example.org/api/orders?orderId=ORD-CANCEL', { method: 'DELETE' }));
+  assert.equal((await call()).status,200);
+  assert.equal(record.orderStatus,'cancelled');
+  assert.equal(record.paymentStatus,'paid');
+  assert.equal(record.refundStatus,'pending');
+  assert.equal(record.refundAmount,284);
+  assert.equal((await call()).status,400);
+  record.orderStatus = 'delivered';
+  assert.equal((await call()).status,400);
 });

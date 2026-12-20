@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { operations, finance } from '@/lib/roles';
 import { useSession, signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { Eye, Calendar, User, Package, Filter,  DollarSign, Clock, CheckCircle, Lock, Plus } from 'lucide-react';
@@ -86,7 +87,7 @@ type PaymentStatusType = 'pending' | 'paid';
 export default function AdminOrders(): React.JSX.Element {
   const router = useRouter();
   const { data: session, status } = useSession();
-  const isAdmin = status === 'authenticated' && session?.user?.role === 'admin';
+  const isAdmin = status === 'authenticated' && operations(session?.user?.role);
   const [orders, setOrders] = useState<Order[]>([]);
   const [stats, setStats] = useState<Partial<OrderStats>>({});
   const [loading, setLoading] = useState<boolean>(true);
@@ -397,7 +398,7 @@ export default function AdminOrders(): React.JSX.Element {
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-lg shadow border" style={{ borderColor: 'var(--leaf-200)' }}>
+          {finance(session?.user.role) && <div className="bg-white p-6 rounded-lg shadow border" style={{ borderColor: 'var(--leaf-200)' }}>
             <div className="flex items-center">
               <div className="p-2 rounded-lg" style={{ backgroundColor: 'var(--leaf-100)' }}>
                 <DollarSign className="w-6 h-6" style={{ color: 'var(--leaf-600)' }} />
@@ -410,7 +411,7 @@ export default function AdminOrders(): React.JSX.Element {
                 <p>Refunded {formatCurrency(stats.refunded || 0)}</p>
               </div>
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Filters */}

@@ -4,6 +4,7 @@ import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { operations } from '@/lib/roles';
 import { useSession, signOut } from "next-auth/react";
 import AddProducts from "@/components/AddProduct";
 import { Package, Edit, Trash2, Plus, IndianRupee, Lock } from "lucide-react";
@@ -47,7 +48,7 @@ interface Product {
 export default function AdminPanel() {
   const router = useRouter();
   const { data: session, status } = useSession();
-  const isAdmin = status === "authenticated" && session?.user?.role === "admin";
+  const isAdmin = status === "authenticated" && operations(session?.user?.role);
 
   const handleLogout = () => {
     signOut({ callbackUrl: "/" });

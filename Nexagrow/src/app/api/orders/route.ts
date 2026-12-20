@@ -5,6 +5,7 @@ import { Order, OrderStatus, PaymentStatus, PaymentMethod } from '@/models/Order
 import { Cart } from '@/models/Cart';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { finance } from '@/lib/roles';
 import { isSessionAdmin, requireAdmin } from '@/lib/adminAuth';
 import { generateOrderId, quoteOrderFromCatalogue, RequestedCartItem } from '@/lib/orderPricing';
 
@@ -164,6 +165,8 @@ export async function GET(request: NextRequest) {
     const projection = isAdmin ? undefined : [
       'orderId', 'paymentMethod', 'paymentStatus', 'orderStatus', 'totalAmount', 'tax', 'subtotal',
       'shippingCost', 'estimatedDelivery', 'deliveredAt', 'cancelledAt', 'cancellationReason',
+      'refundRequest.id', 'refundRequest.amount', 'refundRequest.state', 'refundRequest.requestedAt',
+      'refundHistory.amount', 'refundHistory.state', 'refundHistory.requestedAt',
       'createdAt', 'refundAmount', 'refundStatus', 'processedRefundAmount',
       'items.productId', 'items.productName', 'items.productImage', 'items.quantity', 'items.itemTotal',
       'items.selectedPricing.quantity', 'items.selectedPricing.unit', 'items.selectedPricing.price',
@@ -216,7 +219,7 @@ export async function GET(request: NextRequest) {
       const collectedRevenue = collectedRevenueAgg[0]?.total || 0;
       const totalOrderValue = orderValueAgg[0]?.total || 0;
 
-      stats = {
+      stats = finance(session.user.role) ? {
         totalOrders: totalOrdersCount,
         confirmedOrders,
         deliveredOrders,
@@ -225,7 +228,7 @@ export async function GET(request: NextRequest) {
         collectedRevenue,
         pendingRefunds: collectedRevenueAgg[0]?.pending || 0,
         refunded: collectedRevenueAgg[0]?.refunded || 0,
-      };
+      } : { totalOrders: totalOrdersCount, confirmedOrders, deliveredOrders, cancelledOrders };
     }
 
     return NextResponse.json({

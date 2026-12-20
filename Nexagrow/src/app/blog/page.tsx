@@ -1,3 +1,4 @@
+import { published } from '@/lib/published';
 import { pageMeta } from '@/lib/seo';
 export const metadata = pageMeta('Moringa Journal', 'Read about the farm, the research on moringa and growing it in Uttar Pradesh.', '/blog');
 
@@ -7,7 +8,10 @@ import Navbar from '@/components/Navbar';
 import Link from 'next/link';
 import { blogPosts } from '@/lib/blogPosts';
 
-export default function BlogPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function BlogPage() {
+  const stories = await published('story');
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />
@@ -30,6 +34,11 @@ export default function BlogPage() {
         </div>
 
         <div className="space-y-6">
+          {stories.map(post => <article key={post.slug} className="bg-white rounded-2xl p-6 sm:p-8 shadow-lg [overflow-wrap:anywhere]">
+            <h2 className="text-2xl font-bold mb-3">{post.title}</h2>
+            <p className="line-clamp-3 mb-4">{post.body.slice(0, 240)}</p>
+            <Link className="font-semibold text-green-800" href={'/blog/' + post.slug}>Read story →</Link>
+          </article>)}
           {blogPosts.map((post) => (
             <article
               key={post.slug}

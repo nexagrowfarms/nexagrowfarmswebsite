@@ -1,0 +1,9 @@
+.staff { background:#f5f6ef; color:#183829; min-height:100vh; padding:clamp(24px,4vw,64px) 5%; overflow-wrap:anywhere; }
+.staff section { min-width:0; background:white; border:1px solid #dee5d9; border-radius:20px; padding:clamp(18px,2.2vw,32px); }
+.staff h2 { font: 1.6rem/1.25 Georgia,serif; margin-bottom:20px; }
+.staff label,.staff dt { display:block; font-size:.875rem; color:#435849; }
+.staff input,.staff textarea,.staff select { display:block; width:100%; margin-top:6px; border:1px solid #afbeac; border-radius:10px; padding:10px; font-size:1rem; }
+.staff button { border-radius:24px; color:white; background:#244d35; padding:12px 18px; font-size:.9rem; cursor:pointer; }
+.staff button:hover { background:#123222; }
+.staff button:disabled { opacity:.55; cursor:wait; }
+.staff :focus-visible { outline:3px solid #71904c; outline-offset:2px; }

@@ -1,5 +1,6 @@
 'use client';
 
+import { RefundPanel } from '@/components/Refunds';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { Package, Eye, Truck, CheckCircle, XCircle, Clock, AlertCircle } from 'lucide-react';
@@ -361,7 +362,7 @@ export default function MyOrders(): React.JSX.Element {
                       <p className="text-xs text-gray-500 uppercase tracking-wide">Payment Status</p>
                       <span className={`inline-block px-2 py-1 rounded text-xs font-medium ${paymentStatusConfig[order.paymentStatus].color}`}>
                         {paymentStatusConfig[order.paymentStatus].text}
-                        {order.refundStatus && order.refundStatus !== 'none' && ' · Refund ' + order.refundStatus}
+                        {order.refundStatus === 'pending' && ' · Refund balance due'}
                       </span>
                     </div>
                     <div>
@@ -383,6 +384,7 @@ export default function MyOrders(): React.JSX.Element {
                     </div>
                   </div>
 
+                  <RefundPanel order={order} refresh={fetchOrders}/>
                   <div className="flex items-center justify-between pt-4 border-t border-gray-200">
                     <div className="flex items-center gap-2">
                       <Truck className="w-4 h-4 text-gray-400" />
