@@ -1,3 +1,4 @@
+import { cancellationBalance } from '@/lib/refundAmounts';
 import { matchesQuote } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
@@ -298,8 +299,7 @@ export async function PUT(request: NextRequest) {
       if (orderStatus === OrderStatus.Cancelled) {
         updateData.cancelledAt = new Date();
         if (existingOrder.paymentStatus === PaymentStatus.Paid && existingOrder.refundStatus !== 'refunded') {
-          updateData.refundStatus = 'pending';
-          updateData.refundAmount = existingOrder.totalAmount - (existingOrder.processedRefundAmount || 0);
+          Object.assign(updateData, cancellationBalance(existingOrder));
         }
       }
     }
@@ -399,7 +399,7 @@ export async function DELETE(request: NextRequest) {
         cancelledAt: new Date(),
         cancellationReason: cancellationReason || 'Cancelled by user',
         ...(isPaid
-          ? { refundStatus: 'pending', refundAmount: order.totalAmount - (order.processedRefundAmount || 0) }
+          ? cancellationBalance(order)
           : {}),
       },
       { new: true }

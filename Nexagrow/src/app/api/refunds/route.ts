@@ -1,3 +1,4 @@
+import { remainingRefund } from '@/lib/refundAmounts';
 import { randomUUID } from 'node:crypto';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
   if (typeof data?.orderId !== 'string' || !data.orderId || data.orderId.length > 100) return error('Invalid order');
   const staff = (operations(session.user.role) || session.user.role === 'support') && await isSessionStaff(session);
   const manager = staff && operations(session.user.role);
-  if (data.action !== 'request' && !manager) return error('Manager required', 403);
+  if (data.action !== 'request' && data.action !== 'quote' && !manager) return error('Manager required', 403);
   if (!await connectDB()) return error('Database unavailable', 503);
   const order = await Order.findOne({ orderId: data.orderId, ...(staff ? {} : { userId: session.user.id }) });
   if (!order) return error('Order unavailable', 404);
@@ -49,14 +50,23 @@ export async function POST(req: Request) {
     'refundRequest.id': previous?.id ?? null, 'refundRequest.state': previous?.state ?? null,
   };
   const actor = staff ? session.user.staffId : session.user.id;
-  if (data.action === 'request') {
+  if (data.action === 'request' || data.action === 'quote') {
     if (previous?.id !== data.id || (previous && active.includes(previous.state))) return conflict();
-    if (order.refundStatus === 'refunded' || !Number.isSafeInteger(data.amount) ||
+    if (order.refundStatus === 'refunded') return error('Refund already completed.');
+    if (data.action === 'request' && (!Number.isSafeInteger(data.amount) ||
         data.amount <= 0 || data.amount > total - processed || typeof data.reason !== 'string' ||
-        !data.reason.trim() || data.reason.length > 500) return error('Check refund amount and reason.');
+        !data.reason.trim() || data.reason.length > 500)) return error('Check refund amount and reason.');
+    const maximum = remainingRefund(total, processed);
+    if (data.action === 'quote') return Response.json({
+      total, processed, maximum, fee: total - remainingRefund(total, 0),
+    });
+    if (data.amount > maximum) return error('Amount exceeds the refundable balance after processing fees.');
+
     const result = await Order.updateOne(filter, {
-      $set: { refundRequest: { id: randomUUID(), amount: data.amount, reason: data.reason.trim(),
-        state: 'requested', requestedBy: actor, requestedAt: new Date() } },
+      $set: {
+        ...(order.refundStatus === 'pending' ? { refundAmount: maximum / 100 } : {}),
+        refundRequest: { id: randomUUID(), amount: data.amount, reason: data.reason.trim(),
+          state: 'requested', requestedBy: actor, requestedAt: new Date() } },
       ...(previous ? { $push: { refundHistory: previous } } : {}),
     });
     return result.modifiedCount ? Response.json({ state: 'requested' }) : conflict();

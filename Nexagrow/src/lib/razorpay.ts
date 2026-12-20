@@ -1,3 +1,4 @@
+import { remainingRefund } from './refundAmounts';
 import { paymentCredentials } from './razorpayConfig';
 import crypto from 'node:crypto';
 import Razorpay from 'razorpay';
@@ -49,7 +50,8 @@ export async function reconcile(paymentId: string, owner?: { userId: string; raz
   }
   const refundStarted = payment.status === 'refunded' || Number(payment.amount_refunded) > 0 || processed > 0;
   const fullRefund = payment.status === 'refunded' || Number(payment.amount_refunded) === Number(payment.amount);
-  const refunded = processed === Number(payment.amount);
+  const remaining = remainingRefund(Number(payment.amount), processed);
+  const refunded = processed > 0 && remaining === 0;
 
   // A cancellation can race capture. Retry against the winning state without reopening the order.
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -64,7 +66,7 @@ export async function reconcile(paymentId: string, owner?: { userId: string; raz
     if (paid && current.razorpayPaymentId !== paymentId) return fail('Payment conflict', 409);
     const previous = Math.round((current.processedRefundAmount || 0) * 100);
     const newCancellation = fullRefund && !cancelled;
-    if (paid && (!refundStarted || current.refundStatus === 'refunded' ||
+    if (paid && (!refundStarted || (current.refundStatus === 'refunded' && processed <= previous) ||
         processed < previous || (processed === previous && !newCancellation))) return success();
     if (!paid && !cancelled && ![OrderStatus.Pending, OrderStatus.Confirmed].includes(current.orderStatus))
       return fail('Order needs review', 409);
@@ -80,7 +82,7 @@ export async function reconcile(paymentId: string, owner?: { userId: string; raz
       ...(refundStarted ? { processedRefundAmount: processed / 100 } : {}),
       ...(cancelled || fullRefund || refunded ? {
         refundStatus: refunded ? 'refunded' : 'pending',
-        refundAmount: refunded ? order.totalAmount : (Number(payment.amount) - processed) / 100,
+        refundAmount: refunded ? processed / 100 : remaining / 100,
         cancelledAt: current.cancelledAt || new Date(),
       } : {}),
     } });

@@ -9,11 +9,52 @@ type Purchase = {
 };
 const rupees = (paise: number) => '₹' + (paise / 100).toFixed(2);
 
+type Quote = { total: number; fee: number; processed: number; maximum: number };
+
+function RefundForm({ orderId, id, busy, submit }: {
+  orderId: string; id?: string; busy: boolean; submit: (fields: FormData) => void;
+}) {
+  const [quote, setQuote] = useState<Quote>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/refunds', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal, body: JSON.stringify({ action: 'quote', orderId, id }),
+    }).then(async response => {
+      const data = await response.json();
+      if (response.ok) setQuote(data);
+      else setError(data.error || 'Unable to load refund details.');
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('Unable to load refund details. Close and reopen to retry.');
+    });
+    return () => controller.abort();
+  }, [orderId, id]);
+
+  if (!quote) return <p role="status">{error || 'Calculating your refund…'}</p>;
+  const { total, fee, processed, maximum } = quote;
+  return <div className="my-3 max-w-md">
+    <p className="mb-2 font-medium text-red-700">We deduct 3% of the original payment to cover processing charges.</p>
+    <dl className="grid grid-cols-[1fr_auto] gap-2 rounded bg-green-50 p-3 tabular-nums">
+      <dt>Paid</dt><dd>{rupees(total)}</dd>
+      <dt className="text-red-700">Processing charge (3%)</dt><dd className="text-red-700">−{rupees(fee)}</dd>
+      {processed > 0 && <><dt>Already refunded</dt><dd>−{rupees(processed)}</dd></>}
+      <dt className="font-semibold">Available to request</dt><dd className="font-semibold">{rupees(maximum)}</dd>
+    </dl>
+    {maximum > 0 && <form className="my-3 grid gap-2" onSubmit={e => { e.preventDefault(); submit(new FormData(e.currentTarget)); }}>
+      <label>Amount in ₹<input className="block border rounded p-2" required type="number" name="amount" min="0.01" max={maximum / 100} defaultValue={(maximum / 100).toFixed(2)} step="0.01"/></label>
+      <label>Reason<textarea className="block w-full border rounded p-2" required name="reason" maxLength={500}/></label>
+      <button className="bg-green-900 text-white p-2 rounded" disabled={busy}>Submit for review</button>
+    </form>}
+  </div>;
+}
+
 export function RefundPanel({ order, manager = false, refresh }: {
   order: Purchase; manager?: boolean; refresh: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [open, setOpen] = useState(false);
   const current = order.refundRequest;
   const remaining = order.totalAmount === undefined ? undefined :
     Math.round(order.totalAmount * 100) - Math.round((order.processedRefundAmount || 0) * 100);
@@ -35,13 +76,10 @@ export function RefundPanel({ order, manager = false, refresh }: {
     {!!order.processedRefundAmount && <p>Refund processed · ₹{order.processedRefundAmount.toFixed(2)}</p>}
     {order.refundHistory?.map((entry,i) => <p key={i}>{rupees(entry.amount)} · {entry.state} · {new Date(entry.requestedAt!).toLocaleDateString()}</p>)}
     {current && <p>Refund {rupees(current.amount)} · {current.state} {current.reason && ' · ' + current.reason}</p>}
-    {!pending && (remaining === undefined || remaining > 0) && order.refundStatus !== 'refunded' && <details>
+    {!pending && (remaining === undefined || remaining > 0) && order.refundStatus !== 'refunded' && <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer underline">Request a refund</summary>
-      <form className="my-3 grid gap-2 max-w-md" onSubmit={e => { e.preventDefault(); send('request',new FormData(e.currentTarget)); }}>
-        <label>Amount in ₹ {remaining !== undefined && '(up to ' + rupees(remaining) + ')'}<input className="block border rounded p-2" required type="number" name="amount" min="0.01" max={remaining && remaining / 100} defaultValue={remaining && remaining / 100} step="0.01"/></label>
-        <label>Reason<textarea className="block w-full border rounded p-2" required name="reason" maxLength={500}/></label>
-        <button className="bg-green-900 text-white p-2 rounded" disabled={busy}>Submit for review</button>
-      </form>
+      {open && <RefundForm key={JSON.stringify([order.orderId, current?.id, remaining])}
+        orderId={order.orderId} id={current?.id} busy={busy} submit={fields => send('request', fields)}/>}
     </details>}
     {manager && pending && <form key={current.state} className="flex flex-wrap items-end gap-2" onSubmit={e => {
       e.preventDefault();

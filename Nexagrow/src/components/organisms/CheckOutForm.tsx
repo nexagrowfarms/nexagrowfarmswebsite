@@ -592,6 +592,12 @@ export default function CheckoutForm({
               )}
             </div>
 
+            {paymentMethod === 'razorpay' && (
+              <p className="mt-3 text-sm text-gray-700">
+                We deduct 3% of the original payment for processing charges when you request a refund.{' '}
+                <a className="underline" href="/refund-policy" target="_blank" rel="noopener noreferrer">Refund policy</a>
+              </p>
+            )}
             {!paymentMethod && (
               <p className="text-red-500 text-sm mt-2">Please select a payment method</p>
             )}

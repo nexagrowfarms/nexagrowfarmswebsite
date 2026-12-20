@@ -93,10 +93,11 @@ test('signed callbacks and webhook share an atomic capture transition', async ()
   await hook();
   assert.equal(record.orderStatus, 'cancelled');
   assert.equal(record.refundStatus, 'pending');
+  assert.equal(record.refundAmount, 372.48);
   payment.amount_refunded = 10000;
   await hook();
   assert.equal(record.processedRefundAmount, 100);
-  assert.equal(record.refundAmount, 284);
+  assert.equal(record.refundAmount, 272.48);
   Object.assign(payment, { status: 'refunded', amount_refunded: 38400 });
   await hook();
   assert.equal(record.refundStatus, 'refunded');
@@ -593,7 +594,7 @@ test('paid order to requested, reviewed, submitted and reconciled refunds with t
   t.mock.method(Date, 'now', () => 59000);
   process.env.ADMIN_TOTP_KEYS = JSON.stringify({ staff: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' });
   const payment = { id: 'pay_demo', order_id: 'order_demo', amount: 38400, currency: 'INR',
-    status: 'captured', captured: true, amount_refunded: 0 };
+    status: 'captured', captured: true, amount_refunded: 0, fee: 930, tax: 142 };
   const record = { _id: 'fixture', orderId: 'ORD-TEST', paymentStatus: 'paid', paymentMethod: 'razorpay',
     orderStatus: 'delivered', userId: 'buyer', totalAmount: 384, currency: 'INR', razorpayPaymentId: payment.id,
     razorpayOrderId: payment.order_id, refundHistory: [] };
@@ -647,6 +648,8 @@ test('paid order to requested, reviewed, submitted and reconciled refunds with t
   assert.equal((await post('request')).status,404);
   session.user.id = 'buyer';
   assert.equal((await post('request', 38401)).status,400);
+  assert.deepEqual(await (await post('quote')).json(), { total: 38400, processed: 0, fee: 1152, maximum: 37248 });
+  assert.equal((await post('request', 37249)).status,400);
   assert.equal((await post('request')).status,200);
   assert.equal((await post('request')).status,409);
   assert.equal((await post('approve')).status,403);
@@ -671,14 +674,23 @@ test('paid order to requested, reviewed, submitted and reconciled refunds with t
   for (let i=0;i<2;i++) assert.equal((await deliver(refunds[1],'processed')).status,200);
   assert.equal(record.processedRefundAmount,100);
   assert.equal(record.refundRequest.state,'processed');
-  assert.equal((await post('request',28401)).status,400);
+  assert.equal((await (await post('quote')).json()).maximum,27248);
+  assert.equal((await post('request',27249)).status,400);
   session.user.role = 'cto';
-  assert.equal((await post('request',28400)).status,200);
+  assert.equal((await post('request',27248)).status,200);
   assert.equal((await post('approve')).status,200);
-  payment.status = 'refunded';
-  payment.amount_refunded = 38400;
+  assert.equal(submissions[2].amount,27248);
+  payment.amount_refunded = 37248;
   assert.equal((await deliver(refunds[2],'processed')).status,200);
   assert.equal(record.refundStatus,'refunded');
+  assert.equal(record.processedRefundAmount,372.48);
+  assert.equal(record.refundAmount,372.48);
+  // A later merchant-funded exception in Razorpay must still reconcile.
+  const extra = { ...refunds[2], id: 'rfnd_extra', receipt: 'external', amount: 1152 };
+  refunds.push(extra);
+  payment.amount_refunded = 38400;
+  payment.status = 'refunded';
+  assert.equal((await deliver(extra,'processed')).status,200);
   assert.equal(record.processedRefundAmount,384);
   assert.equal((await post('request',1)).status,400);
   assert.deepEqual(record.refundHistory.map(x => x.state),['rejected','failed','processed']);
@@ -701,7 +713,7 @@ test('customer cancellation reserves the outstanding balance without issuing a r
   assert.equal(record.orderStatus,'cancelled');
   assert.equal(record.paymentStatus,'paid');
   assert.equal(record.refundStatus,'pending');
-  assert.equal(record.refundAmount,284);
+  assert.equal(record.refundAmount,272.48);
   assert.equal((await call()).status,400);
   record.orderStatus = 'delivered';
   assert.equal((await call()).status,400);
@@ -732,4 +744,16 @@ test('generic refund rejection checks the INR shortfall once and preserves the r
   balance = 65000;
   assert.doesNotMatch((await (await send()).json()).error,/short/);
   assert.equal(submissions,2);
+});
+
+test('97% refund limit applies once to online payments only', () => {
+  const { remainingRefund, cancellationBalance } = load('@/lib/refundAmounts');
+  const order = { totalAmount: 1000, paymentMethod: 'razorpay' };
+  assert.deepEqual(cancellationBalance(order), { refundStatus: 'pending', refundAmount: 970 });
+  assert.equal(cancellationBalance({ ...order, paymentMethod: 'cash_on_delivery' }).refundAmount, 1000);
+  assert.equal(remainingRefund(100000, 0), 97000);
+  assert.equal(remainingRefund(100000, 25000), 72000);
+  assert.equal(remainingRefund(100000, 97000), 0);
+  assert.equal(remainingRefund(100000, 100000), 0);
+  assert.equal(remainingRefund(100050, 0), 97049);
 });
