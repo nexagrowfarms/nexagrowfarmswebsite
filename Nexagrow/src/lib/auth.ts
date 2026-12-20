@@ -114,17 +114,17 @@ function YahooProvider(options: OAuthUserConfig<YahooProfile>): OAuthConfig<Yaho
 }
 export const authOptions: AuthOptions = {
   providers: [
-    GoogleProvider({
+    ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? [GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
       authorization: {
         params: { scope: "openid profile email" },
       },
-    }),
-    YahooProvider({
+    })] : []),
+    ...(process.env.YAHOO_CLIENT_ID && process.env.YAHOO_CLIENT_SECRET ? [YahooProvider({
       clientId: process.env.YAHOO_CLIENT_ID!,
       clientSecret: process.env.YAHOO_CLIENT_SECRET!,
-    }),
+    })] : []),
     CredentialsProvider({
       id: "credentials",
       name: "Email & Password",
@@ -137,7 +137,7 @@ export const authOptions: AuthOptions = {
           return null;
         }
         try {
-          await connectDB();
+          if (!await connectDB()) throw new Error('Database unavailable');
           const user = await User.findOne({
             email: credentials.email.toLowerCase().trim(),
           }).lean<IUser | null>();
@@ -159,8 +159,8 @@ export const authOptions: AuthOptions = {
             role: "user",
           };
         } catch (err) {
-          console.error("[Auth] authorize error", err);
-          return null;
+          console.error('[Auth] Sign-in unavailable', err instanceof Error ? err.name : 'Unknown');
+          throw new Error('SignInUnavailable');
         }
       },
     }),

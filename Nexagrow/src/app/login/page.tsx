@@ -2,7 +2,7 @@
 
 import { loginDestination } from '@/lib/loginDestination';
 import React, { useState, useEffect } from 'react';
-import { signIn, useSession } from 'next-auth/react';
+import { getProviders, signIn, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
@@ -32,6 +32,11 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const [providers, setProviders] = useState<string[]>([]);
+  useEffect(() => {
+    getProviders().then(list => setProviders(Object.keys(list || {}))).catch(() => setProviders([]));
+  }, []);
+
   // Redirect to home (or callbackUrl) when already signed in
   useEffect(() => {
     if (status === 'authenticated') {
@@ -51,7 +56,9 @@ export default function LoginPage() {
         redirect: false,
       });
       if (res?.error) {
-        setError('Invalid email or password.');
+        setError(res.error === 'CredentialsSignin'
+          ? 'Invalid email or password.'
+          : 'Sign-in is temporarily unavailable. Please try again later.');
         setLoading(false);
         return;
       }
@@ -89,7 +96,7 @@ export default function LoginPage() {
           <form onSubmit={handleCredentialsSubmit} className="space-y-5">
             <div>
               <label htmlFor="email" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--leaf-800)' }}>
-             Username or Email
+             Email
               </label>
               <input
                 id="email"
@@ -141,6 +148,7 @@ export default function LoginPage() {
             </button>
           </form>
 
+          {(providers.includes('google') || providers.includes('yahoo')) && <>
           <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t" style={{ borderColor: 'var(--leaf-200)' }} />
@@ -151,7 +159,7 @@ export default function LoginPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <button
+            {providers.includes('google') && <button
               type="button"
               onClick={() => handleOAuth('google')}
               className="flex items-center justify-center gap-3 w-full py-3.5 rounded-xl border-2 font-medium text-gray-800 bg-white hover:bg-gray-50 transition-colors"
@@ -159,8 +167,8 @@ export default function LoginPage() {
             >
               <GoogleIcon />
               Sign in with Google
-            </button>
-            <button
+            </button>}
+            {providers.includes('yahoo') && <button
               type="button"
               onClick={() => handleOAuth('yahoo')}
               className="flex items-center justify-center gap-3 w-full py-3.5 rounded-xl border-2 font-medium text-gray-800 bg-white hover:bg-gray-50 transition-colors"
@@ -168,9 +176,10 @@ export default function LoginPage() {
             >
               <YahooIcon />
               Sign in with Yahoo
-            </button>
+            </button>}
           </div>
 
+          </>}
           <p className="text-center text-sm mt-6" style={{ color: 'var(--leaf-700)' }}>
             Don&apos;t have an account?{' '}
             <Link href="/register" className="font-semibold hover:underline" style={{ color: 'var(--leaf-600)' }}>
