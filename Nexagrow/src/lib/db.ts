@@ -22,7 +22,11 @@ export async function connectDB() {
   }
 
   if (!cached!.promise) {
+    const previewDatabase = process.env.VERCEL_ENV === 'preview'
+      ? process.env.MONGODB_PREVIEW_DATABASE
+      : undefined;
     const opts = {
+      ...(previewDatabase ? { dbName: previewDatabase } : {}),
       bufferCommands: false,
       serverSelectionTimeoutMS: 5000,
     };
