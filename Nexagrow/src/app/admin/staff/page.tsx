@@ -172,7 +172,7 @@ export default function StaffDashboard() {
       </div>}
       {manager && <section>
         <h2>Staff access</h2>
-        <p>New staff need a verified account and an authenticator set up by the CTO. Choose Customer to revoke staff access.</p>
+        <p>New staff need a verified account and an authenticator set up by the CTO. Choose role as &apos;Customer&apos; to revoke staff access.</p>
         <form key={person.email} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end my-6" onSubmit={event => {
           event.preventDefault();
           const form = event.currentTarget;
