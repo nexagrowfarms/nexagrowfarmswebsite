@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { Package, Eye, Truck, CheckCircle, XCircle, Clock, AlertCircle } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
+import ProductLink from '@/components/ProductLink';
 
 // Type definitions
 interface OrderItem {
@@ -396,12 +396,12 @@ export default function MyOrders(): React.JSX.Element {
                     </div>
                     <div className="flex gap-2">
                       {order.orderStatus === 'delivered' && (
-                        <Link
+                        <ProductLink
                           href={getReviewLink(order)}
                           className="text-green-700 hover:text-green-800 text-sm font-medium"
                         >
                           Write Review
-                        </Link>
+                        </ProductLink>
                       )}
                       <button
                         onClick={() => viewOrderDetails(order)}

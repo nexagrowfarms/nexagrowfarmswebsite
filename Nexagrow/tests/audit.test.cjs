@@ -188,6 +188,22 @@ test('customer history and public reviews exclude staff and identity fields', as
   assert.deepEqual(await response.json(), [{ userName: 'Customer', rating: 4 }]);
 });
 
+test('product details look up only the selected ID and handle offline links', async t => {
+  const { productById } = load('@/lib/catalogue');
+  const all = t.mock.method(Product, 'find', () => { throw new Error('Unexpected full catalogue query'); });
+  const one = t.mock.method(Product, 'findById', id => ({ lean: async () => id === productId ? product : null }));
+  assert.deepEqual(await productById(productId), product);
+  assert.equal(one.mock.calls[0].arguments[0], productId);
+  assert.equal(await productById('0'.repeat(24)), null);
+  assert.equal(await productById('invalid'), null);
+  assert.equal(await productById('seed-product-1'), undefined);
+  assert.equal(one.mock.callCount(), 2);
+  t.mock.method(mocks['@/lib/db'], 'connectDB', async () => null);
+  assert.equal(await productById(productId), undefined);
+  assert.equal((await productById('seed-product-1')).isUnavailable, true);
+  assert.equal(all.mock.callCount(), 0);
+});
+
 test('catalogue reads deduplicate in memory and fallback cannot be ordered', async () => {
   mocks['@/lib/cloudinary'] = {};
   const catalogue = load('@/app/api/product/route');

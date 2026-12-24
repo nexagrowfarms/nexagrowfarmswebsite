@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { Purchase } from '@/components/Store';
 import Reviews from '@/components/Reviews';
-import { catalogue } from '@/lib/catalogue';
+import { productById } from '@/lib/catalogue';
 import { detailLabels, displayName, overview, type ProductDetails } from '@/lib/productDetails';
 import { BRAND } from '@/lib/brand';
 import { pageMeta, structured } from '@/lib/seo';
@@ -15,12 +15,9 @@ export const dynamic = 'force-dynamic';
 
 async function findProduct({ params }: Props) {
   const { id } = await params;
-  const products = await catalogue();
-  const product = products.find(p => p._id === id);
-  if (!product) {
-    if (id.startsWith('seed-product-') || products.some(p => p.isUnavailable)) redirect('/collections/moringa');
-    notFound();
-  }
+  const product = await productById(id);
+  if (product === undefined) redirect('/collections/moringa');
+  if (!product) notFound();
   return product;
 }
 

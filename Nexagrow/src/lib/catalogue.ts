@@ -24,6 +24,23 @@ export function offlineProducts() {
   }));
 }
 
+// Share one lookup between metadata and the page. A missing item is null,
+// while undefined sends visitors back to the collection during an outage.
+export const productById = cache(async (id: string): Promise<ShopItem | null | undefined> => {
+  const seed = id.startsWith('seed-product-');
+  if (!seed && !/^[a-f0-9]{24}$/.test(id)) return null;
+  try {
+    if (await connectDB()) {
+      if (seed) return undefined;
+      const product = await Product.findById(id).lean();
+      return product ? JSON.parse(JSON.stringify(product)) : null;
+    }
+  } catch {
+    // Only offline links have a safe fallback without live pricing.
+  }
+  return offlineProducts().find(item => item._id === id);
+});
+
 // Request-scoped only. No database documents or inventory cached across users.
 export const catalogue = cache(async (): Promise<ShopItem[]> => {
   try {

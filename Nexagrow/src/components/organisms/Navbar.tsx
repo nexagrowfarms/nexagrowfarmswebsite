@@ -6,6 +6,7 @@ import { Heart, Menu, Search, ShoppingBag, Truck, UserRound, X } from 'lucide-re
 import { useCart } from '@/app/context/CartContext';
 import { useWishlist } from '@/app/context/WishlistContext';
 import Link from 'next/link';
+import ProductLink from '@/components/ProductLink';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -80,8 +81,8 @@ export default function Navbar() {
           <h2 className="text-2xl mb-6">Find your moringa</h2>
           <input autoFocus type="search" placeholder="Search products" aria-label="Search products" className="w-full border p-3 rounded-lg mb-3"
             value={query} onChange={event => setQuery(event.target.value)}/>
-          {results?.map(p => <Link key={p._id} href={'/products/' + p._id} onClick={close} className="flex items-center gap-4 py-3 border-b border-black/10">
-            <Image src={p.image} alt="" width={48} height={52} className="object-contain h-14"/>{displayName(p.name)}</Link>)}
+          {results?.map(p => <ProductLink key={p._id} href={'/products/' + p._id} onClick={close} className="flex items-center gap-4 py-3 border-b border-black/10">
+            <Image src={p.image} alt="" width={48} height={52} className="object-contain h-14"/>{displayName(p.name)}</ProductLink>)}
           {!items ? 'Loading products…' : !results?.length && 'No matching products.'}
         </> : <nav className="grid gap-5 text-lg">
           {panel === 'menu' && navigation}

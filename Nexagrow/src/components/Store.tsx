@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import ProductLink from '@/components/ProductLink';
 import Image from 'next/image';
 import { Heart, ShoppingBag, Minus, Plus, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -73,7 +74,7 @@ export function Purchase({ item, detail = false }: { item: ShopItem; detail?: bo
   return <article className={detail ? 'ng-detail' : 'ng-card'}>
     <div className="ng-visual">
       {detail ? <a href={images[photo]} target="_blank" rel="noopener noreferrer" aria-label="Open full-size product image">{productImage}</a> :
-        <Link href={href}>{productImage}</Link>}
+        <ProductLink href={href}>{productImage}</ProductLink>}
       {!item.isUnavailable && <button className="ng-save" aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'} aria-pressed={saved}
         onClick={() => toggleWishlist(item._id)}><Heart size={20} fill={saved ? 'currentColor' : 'none'}/></button>}
       {detail && images.length > 1 && <div className="ng-photos">{images.map((src,i) =>
@@ -81,7 +82,7 @@ export function Purchase({ item, detail = false }: { item: ShopItem; detail?: bo
     </div>
     <div className="ng-buy">
       {detail ? <><div className="ng-kicker">Nexa Grow Farms</div><h1>{name}</h1><p>{overview(item)}</p></> :
-        <h3><Link href={href}>{name}</Link></h3>}
+        <h3><ProductLink href={href}>{name}</ProductLink></h3>}
       {item.isUnavailable || !pack ? <p>Currently unavailable. <Link className="underline" href="/contact">Enquire with us</Link></p> : <>
         <div className="ng-price">₹{pack.price.toLocaleString('en-IN')} <small>+ ₹{priceLine(pack.price, 1, item.gstPercentage).gst} GST per pack</small></div>
         {detail ? <fieldset><legend className="font-bold mb-2">Choose a pack</legend>
