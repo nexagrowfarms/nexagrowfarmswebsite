@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { isSessionStaff } from '@/lib/adminAuth';
 import { canChange, canDecide, canSubmit, isRole, isStaff, manages, operations, roles, type Role } from '@/lib/roles';
-import { staffKey, verifyStaffCode } from '@/lib/staffMfa';
+import { enrolledKey, verifyStaffCode } from '@/lib/staffMfa';
 import { instagramEmbed } from '@/lib/editorial';
 import User from '@/lib/User';
 import { Order } from '@/models/Order';
@@ -47,16 +47,24 @@ async function assign(actor: {id: string; role: Role}, data: Record<string,unkno
   const target = await User.findOne({ email: email.trim().toLowerCase(), role: current })
     .select('emailVerified role accessVersion').lean<Record<string,unknown> | null>();
   if (!target || String(target._id) === actor.id) return fail('Check the account and current role.', 400);
-  if (next !== 'user' && (!target.emailVerified || !staffKey(String(target._id)))) {
-    return fail('The account needs a verified email and CTO-provisioned authenticator first.', 400);
+  if (next !== 'user' && !target.emailVerified) {
+    return fail('The account needs a verified email first.', 400);
   }
-  const key = staffKey(actor.id);
+  const key = await enrolledKey(actor.id);
   if (!key || !await verifyStaffCode(actor.id, key, code)) return fail('Enter a fresh authenticator code.');
   const result = await User.updateOne({ _id: target._id, role: current,
     accessVersion: target.accessVersion ?? { $exists: false },
     ...(next !== 'user' ? { emailVerified: true } : {}),
   }, {
-    $set: { role: next }, $inc: { accessVersion: 1 },
+    $set: {
+      role: next,
+      ...(current === 'user' ? { mfaSetupAllowed: true } : {}),
+    },
+    $unset: {
+      mfaPending: 1, mfaExpires: 1,
+      ...(next === 'user' ? { mfaSetupAllowed: 1, mfaSecret: 1 } : {}),
+    },
+    $inc: { accessVersion: 1 },
     $push: { accessHistory: { by: actor.id, previous: current, next, at: new Date() } },
   });
   return result.modifiedCount ? NextResponse.json({ ok: true }) : conflict();

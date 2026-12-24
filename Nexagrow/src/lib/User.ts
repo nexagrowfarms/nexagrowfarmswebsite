@@ -15,6 +15,10 @@ export interface IUser {
   accessVersion?: number;
   accessHistory?: { by: string; at: Date; previous: string; next: string }[];
   providerSubject?: string;
+  mfaSetupAllowed?: boolean;
+  mfaSecret?: string;
+  mfaPending?: string;
+  mfaExpires?: Date;
   lastStep?: number;
   lastAttempt?: Date;
   resetPasswordTokenHash?: string | null;
@@ -47,6 +51,10 @@ const userSchema = new mongoose.Schema<IUser>(
     },
     emailVerified: { type: Boolean, default: false },
     providerSubject: String,
+    mfaSetupAllowed: { type: Boolean, default: false },
+    mfaSecret: { type: String, select: false },
+    mfaPending: { type: String, select: false },
+    mfaExpires: { type: Date, select: false },
     lastStep: Number,
     lastAttempt: Date,
     accessVersion: { type: Number, default: 0 },

@@ -566,6 +566,7 @@ test('role assignment needs a fresh code, records who acted and invalidates old 
   assert.equal(writes[0].filter.role, 'user');
   assert.equal(writes[0].update.$inc.accessVersion, 1);
   assert.equal(writes[0].update.$set.role, 'founder');
+  assert.equal(writes[0].update.$set.mfaSetupAllowed, true);
   assert.equal(writes[0].update.$push.accessHistory.by, 'staff');
 });
 
@@ -819,4 +820,98 @@ test('password reset claims the cooldown atomically and consumes the token while
   assert.equal(crypto.createHash('sha256').update(rawToken).digest('hex'), tokenHash);
   assert.equal((await reset(request({ token: rawToken, password: 'fixture-password' }))).status, 200);
   assert.equal((await reset(request({ token: rawToken, password: 'fixture-password' }))).status, 400);
+});
+
+test('only newly assigned staff can start setup and they have no staff permissions yet', async t => {
+  const User = load('@/lib/User').default;
+  const { authOptions: { callbacks } } = load('./lib/auth');
+  const id = '1234567890abcdef12345678';
+  const row = { _id: id, email: 'staff@example.org', role: 'support', emailVerified: true,
+    provider: 'google', providerSubject: 'fixture', accessVersion: 1 };
+  t.mock.method(User, 'findOne', () => ({ select() { return this; }, lean: async () => row }));
+  t.mock.method(User, 'findById', () => ({ select() { return this; }, lean: async () => row }));
+  const login = () => callbacks.jwt({ token: { email: row.email }, user: { id: 'fixture', email: row.email },
+    account: { provider: 'google', providerAccountId: 'fixture' } });
+  assert.equal((await login()).needsEnrollment, false);
+  row.mfaSetupAllowed = true;
+  const pending = await login();
+  assert.equal(pending.needsEnrollment, true);
+  assert.equal(pending.needsMfa, true);
+  assert.equal(pending.role, 'user');
+  row.accessVersion++;
+  const revoked = await callbacks.jwt({ token: pending });
+  assert.equal(revoked.needsEnrollment, false);
+  assert.equal(revoked.staffId, undefined);
+});
+
+test('dashboard enrollment is private, encrypted, single-use and requires the assigned staff session', async t => {
+  const User = load('@/lib/User').default;
+  const previous = session.user;
+  const old = process.env.NEXTAUTH_SECRET;
+  process.env.NEXTAUTH_SECRET = 'test-only-encryption-secret';
+  t.after(() => { session.user = previous; if (old === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = old; });
+  const id = 'abcdefabcdefabcdefabcdef';
+  const entry = { _id: id, email: 'newstaff@example.org', role: 'marketing', emailVerified: true, accessVersion: 1 };
+  const { openSecret } = load('@/lib/staffMfa');
+  t.mock.method(User, 'findOne', filter => ({ select() { return this; }, lean: async () =>
+    filter._id === id && filter.accessVersion === entry.accessVersion && filter.mfaSetupAllowed === true && entry.mfaSetupAllowed && filter.mfaSecret === null && !entry.mfaSecret ? { ...entry } : null }));
+  t.mock.method(User, 'updateOne', async (filter, update) => {
+    if (filter.accessVersion !== entry.accessVersion || entry.mfaSecret) return { modifiedCount: 0 };
+    if (filter.mfaPending != null && filter.mfaPending !== entry.mfaPending) return { modifiedCount: 0 };
+    Object.assign(entry, update.$set);
+    for (const k of Object.keys(update.$unset || {})) delete entry[k];
+    if (update.$inc) entry.accessVersion += update.$inc.accessVersion;
+    return { modifiedCount: 1 };
+  });
+  const { POST } = load('@/app/api/staff/enrollment/route');
+  const call = body => POST(new Request('https://example.org/api/staff/enrollment', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body) }));
+  session.user = { id: 'customer', email: entry.email };
+  assert.equal((await call({action:'start'})).status,403);
+  session.user = { id, staffId:id, email:entry.email, needsEnrollment:true, accessVersion:1, signedInAt:Date.now() };
+  // An existing staff account whose key went missing has no setup invitation.
+  assert.equal((await call({action:'start'})).status,409);
+  entry.mfaSetupAllowed = true;
+  const start = await call({action:'start'});
+  assert.equal(start.status,200);
+  assert.equal(start.headers.get('cache-control'),'private, no-store');
+  const {secret,qr} = await start.json();
+  assert.match(qr,/^data:image\/png;base64,/);
+  assert.notEqual(entry.mfaPending,secret);
+  assert.equal(openSecret(id,entry.mfaPending), secret);
+  assert.throws(() => openSecret('another-account',entry.mfaPending));
+  const key = load('@/lib/staffMfa').base32Key(secret);
+  const counter=Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const digest=crypto.createHmac('sha1',key).update(counter).digest();
+  const code=String((digest.readUInt32BE(digest[19]&15)&0x7fffffff)%1000000).padStart(6,'0');
+  assert.equal((await call({action:'confirm',code})).status,200);
+  assert.equal(openSecret(id,entry.mfaSecret),secret);
+  assert.equal(entry.mfaSetupAllowed,undefined);
+  assert.equal(entry.mfaPending,undefined);
+  assert.equal(entry.accessVersion,2);
+  assert.equal((await call({action:'start'})).status,409);
+
+  // After enrollment, a new sign-in still requires a fresh code.
+  const { authOptions: { callbacks } } = load('./lib/auth');
+  entry.provider = 'google';
+  entry.providerSubject = 'fixture';
+  t.mock.method(User, 'findOne', () => ({ select() { return this; }, lean: async () => entry }));
+  t.mock.method(User, 'findById', () => ({ select() { return this; }, lean: async () => entry }));
+  t.mock.method(User, 'updateOne', async (filter, update) => {
+    if (update.$set.lastStep && filter.$or[1].lastStep.$lt <= entry.lastStep) return { modifiedCount: 0 };
+    Object.assign(entry, update.$set);
+    return { modifiedCount: 1 };
+  });
+  const token = await callbacks.jwt({ token: { email: entry.email }, user: { id: 'fixture', email: entry.email },
+    account: { provider: 'google', providerAccountId: 'fixture' } });
+  assert.equal(token.needsEnrollment, false);
+  assert.equal(token.needsMfa, true);
+  assert.equal(token.role, 'user');
+  const verify = code => callbacks.jwt({ token, trigger: 'update', session: { code } });
+  assert.equal((await verify(code)).role, 'user');
+  const nextStep = entry.lastStep + 1;
+  t.mock.method(Date, 'now', () => nextStep * 30000);
+  counter.writeBigUInt64BE(BigInt(nextStep));
+  const nextDigest = crypto.createHmac('sha1', key).update(counter).digest();
+  const fresh = String((nextDigest.readUInt32BE(nextDigest[19] & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
+  assert.equal((await verify(fresh)).role, entry.role);
 });

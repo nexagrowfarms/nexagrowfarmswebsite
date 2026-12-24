@@ -172,7 +172,7 @@ export default function StaffDashboard() {
       </div>}
       {manager && <section>
         <h2>Staff access</h2>
-        <p>New staff need a verified account and an authenticator set up by the CTO. Choose role as &apos;Customer&apos; to revoke staff access.</p>
+        <p>New staff need a verified account. Once you assign them a role, they can set up their own authenticator in the Staff dashboard. Choose role as &apos;Customer&apos; to revoke staff access.</p>
         <form key={person.email} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end my-6" onSubmit={event => {
           event.preventDefault();
           const form = event.currentTarget;
@@ -182,7 +182,9 @@ export default function StaffDashboard() {
           const code = fields.get('code');
           if (window.confirm(String(email) + ' · ' + labels[person.role] + ' → ' + labels[next] + '?')) {
             run(async () => {
-              await save({ action: 'access', email, current: person.role, next, code }, 'Access updated. The account must sign in again.');
+              await save({ action: 'access', email, current: person.role, next, code }, next === 'user'
+                ? 'Staff access removed. Their shopping account is still active.'
+                : 'Role saved. Ask them to sign in again at /admin/staff and follow the prompts.');
               form.reset();
               select(customer);
             });

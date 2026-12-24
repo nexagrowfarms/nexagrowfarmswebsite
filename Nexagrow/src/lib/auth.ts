@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import bcrypt from "bcryptjs";
 
 import { isStaff } from './roles';
-import { staffKey, verifyStaffCode } from './staffMfa';
+import { enrolledKey, verifyStaffCode } from './staffMfa';
 
 // Extend the Session, User, and JWT types to include id and role
 declare module "next-auth" {
@@ -22,6 +22,8 @@ declare module "next-auth" {
       image?: string | null;
       role?: UserRole;
       needsMfa?: boolean;
+      needsEnrollment?: boolean;
+      signedInAt?: number;
       staffId?: string;
       accessVersion?: number;
     };
@@ -37,6 +39,8 @@ declare module "next-auth/jwt" {
     staffId?: string;
     accessVersion?: number;
     needsMfa?: boolean;
+    needsEnrollment?: boolean;
+    signedInAt?: number;
     mfaUntil?: number;
     mfaKeyId?: string;
     id?: string;
@@ -193,7 +197,9 @@ export const authOptions: AuthOptions = {
     async jwt({ token, user, account, trigger, session }) {
       token.role = 'user';
       token.needsMfa = false;
+      token.needsEnrollment = false;
       if (user) {
+        token.signedInAt = Date.now();
         token.id = user.id;
         token.sub = user.id;
         delete token.mfaUntil;
@@ -204,7 +210,7 @@ export const authOptions: AuthOptions = {
       try {
         if (!email || !await connectDB()) throw new Error();
         const dbUser = await User.findOne({ email, emailVerified: true })
-          .select('provider providerSubject role accessVersion').lean<IUser | null>();
+          .select('provider providerSubject role accessVersion mfaSetupAllowed').lean<IUser | null>();
         if (!dbUser || !isStaff(dbUser.role)) throw new Error();
         const id = String(dbUser._id);
         if (account && (account.provider === 'credentials' ? dbUser.provider === 'credentials' && user.id === id :
@@ -212,8 +218,17 @@ export const authOptions: AuthOptions = {
           token.staffId = id;
           token.accessVersion = dbUser.accessVersion ?? 0;
         }
-        const key = staffKey(id);
-        if (token.staffId !== id || token.accessVersion !== (dbUser.accessVersion ?? 0) || !key) throw new Error();
+        if (token.staffId !== id || token.accessVersion !== (dbUser.accessVersion ?? 0)) throw new Error();
+        const key = await enrolledKey(id);
+        if (!key) {
+          // A missing legacy key alone must never authorize a new authenticator.
+          if (!dbUser.mfaSetupAllowed) throw new Error();
+          token.needsMfa = true;
+          token.needsEnrollment = true;
+          delete token.mfaUntil;
+          delete token.mfaKeyId;
+          return token;
+        }
         // Rotating a staff key must invalidate challenges completed with the previous key.
         const keyId = createHash('sha256').update(key).digest('hex');
         if (token.mfaKeyId !== keyId) delete token.mfaUntil;
@@ -234,6 +249,8 @@ export const authOptions: AuthOptions = {
       if (session?.user) {
         session.user.id = (token.sub ?? token.id) as string;
         session.user.needsMfa = token.needsMfa;
+        session.user.needsEnrollment = token.needsEnrollment;
+        session.user.signedInAt = token.signedInAt;
         session.user.staffId = token.staffId;
         session.user.accessVersion = token.accessVersion;
         session.user.role = token.role ?? "user";
