@@ -217,7 +217,7 @@ export default function CheckoutForm({
   }, [formData, errors, paymentMethod]);
 
   const placeOrder = async () => {
-    if (!validateForm() || !paymentMethod) return;
+    if (paymentMethod !== 'cod' || !validateForm()) return;
 
     setIsPlacingOrder(true);
 
@@ -237,7 +237,7 @@ export default function CheckoutForm({
       const orderData = {
         userEmail: formData.email.trim(),
         shippingAddress: shippingAddress,
-        paymentMethod: paymentMethod === 'cod' ? 'cash_on_delivery' : 'razorpay',
+        paymentMethod: 'cash_on_delivery',
         cartItems: cartItems.map(item => ({
           productId: item.product._id,
           quantity: item.quantity,
@@ -582,7 +582,7 @@ export default function CheckoutForm({
                     className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
                   />
                   <div className="ml-3">
-                    <div className="font-medium text-gray-800">Pay with Razorpay</div>
+                    <div className="font-medium text-gray-800">Pay online</div>
                     <div className="text-sm text-gray-600">Card, UPI, Netbanking, Wallet</div>
                   </div>
                   <div className="ml-auto">
@@ -592,12 +592,7 @@ export default function CheckoutForm({
               )}
             </div>
 
-            {paymentMethod === 'razorpay' && (
-              <p className="mt-3 text-sm text-gray-700">
-                We deduct 3% of the original payment for processing charges when you request a refund.{' '}
-                <a className="underline" href="/refund-policy" target="_blank" rel="noopener noreferrer">Refund policy</a>
-              </p>
-            )}
+            <a className="mt-3 inline-block text-sm underline" href="/refund-policy" target="_blank" rel="noopener noreferrer">Refund policy</a>
             {!paymentMethod && (
               <p className="text-red-500 text-sm mt-2">Please select a payment method</p>
             )}
@@ -626,7 +621,7 @@ export default function CheckoutForm({
             
             {paymentMethod === 'razorpay' && (
               <p className="text-sm text-blue-600 mt-2 text-center">
-                Online payment selected - proceeding to Razorpay...
+                Proceeding to online payment…
               </p>
             )}
 

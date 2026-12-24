@@ -9,7 +9,7 @@ type Purchase = {
 };
 const rupees = (paise: number) => '₹' + (paise / 100).toFixed(2);
 
-type Quote = { total: number; fee: number; processed: number; maximum: number };
+type Quote = { total: number; processed: number; maximum: number };
 
 function RefundForm({ orderId, id, busy, submit }: {
   orderId: string; id?: string; busy: boolean; submit: (fields: FormData) => void;
@@ -32,12 +32,10 @@ function RefundForm({ orderId, id, busy, submit }: {
   }, [orderId, id]);
 
   if (!quote) return <p role="status">{error || 'Calculating your refund…'}</p>;
-  const { total, fee, processed, maximum } = quote;
+  const { total, processed, maximum } = quote;
   return <div className="my-3 max-w-md">
-    <p className="mb-2 font-medium text-red-700">We deduct 3% of the original payment to cover processing charges.</p>
     <dl className="grid grid-cols-[1fr_auto] gap-2 rounded bg-green-50 p-3 tabular-nums">
       <dt>Paid</dt><dd>{rupees(total)}</dd>
-      <dt className="text-red-700">Processing charge (3%)</dt><dd className="text-red-700">−{rupees(fee)}</dd>
       {processed > 0 && <><dt>Already refunded</dt><dd>−{rupees(processed)}</dd></>}
       <dt className="font-semibold">Available to request</dt><dd className="font-semibold">{rupees(maximum)}</dd>
     </dl>

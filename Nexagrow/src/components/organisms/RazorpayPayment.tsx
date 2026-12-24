@@ -185,7 +185,7 @@ export default function RazorpayPayment({
           >
             <ArrowLeft className="w-6 h-6 text-gray-600" />
           </button>
-          <h2 className="text-2xl font-semibold text-gray-800">Pay with Razorpay</h2>
+          <h2 className="text-2xl font-semibold text-gray-800">Pay online</h2>
         </div>
 
         <div className="grid @3xl:grid-cols-2 gap-8">

@@ -43,6 +43,7 @@ export async function POST(req: Request) {
   }
   const total = Math.round(order.totalAmount * 100);
   const processed = Math.round((order.processedRefundAmount || 0) * 100);
+  const maximum = remainingRefund(total, processed);
   const previous: RefundRequest | undefined = order.refundRequest;
   const filter = {
     _id: order._id, paymentStatus: 'paid', razorpayPaymentId: order.razorpayPaymentId,
@@ -53,14 +54,11 @@ export async function POST(req: Request) {
   if (data.action === 'request' || data.action === 'quote') {
     if (previous?.id !== data.id || (previous && active.includes(previous.state))) return conflict();
     if (order.refundStatus === 'refunded') return error('Refund already completed.');
-    if (data.action === 'request' && (!Number.isSafeInteger(data.amount) ||
-        data.amount <= 0 || data.amount > total - processed || typeof data.reason !== 'string' ||
-        !data.reason.trim() || data.reason.length > 500)) return error('Check refund amount and reason.');
-    const maximum = remainingRefund(total, processed);
-    if (data.action === 'quote') return Response.json({
-      total, processed, maximum, fee: total - remainingRefund(total, 0),
-    });
-    if (data.amount > maximum) return error('Amount exceeds the refundable balance after processing fees.');
+    if (data.action === 'quote') return Response.json({ total, processed, maximum });
+    if (!Number.isSafeInteger(data.amount) || data.amount <= 0 || data.amount > maximum ||
+        typeof data.reason !== 'string' || !data.reason.trim() || data.reason.length > 500) {
+      return error('Check refund amount and reason.');
+    }
 
     const result = await Order.updateOne(filter, {
       $set: {
@@ -80,7 +78,7 @@ export async function POST(req: Request) {
   const first = previous.state === 'requested' && data.action === 'approve';
   if (!first && !(data.action === 'retry' && ['submitting','pending'].includes(previous.state))) return conflict();
   if (!checkoutCredentials()) return error('Check Razorpay credentials and webhook configuration.', 503);
-  if (first && (previous.amount > total - processed || order.refundStatus === 'refunded')) {
+  if (first && (previous.amount > maximum || order.refundStatus === 'refunded')) {
     return error('Balance changed. Reject this request and check the remaining balance.', 409);
   }
   const key = await enrolledKey(session.user.staffId!);
