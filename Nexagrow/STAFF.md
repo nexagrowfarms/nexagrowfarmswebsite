@@ -29,6 +29,12 @@ Existing `admin` accounts have Business Admin permissions, including team manage
 - Approved banners appear newest first with up to eight campaigns and the original hero. The journal and sitemap include approved stories. To replace an item, submit a new one and remove the old one. Removal leaves the review history and uploaded image in storage. Only upload images suitable for public distribution. Instagram controls playback availability.
 - Before production, prioritize phishing-resistant WebAuthn credentials for privileged staff and independent alerts for role changes. Authenticator codes can be phished.
 
+## Order emails
+
+Set `RESEND_API_KEY` and `EMAIL_FROM` in production. Preview order mail is disabled. The verified Founder account receives separate placement and cancellation emails. Assign that role under Staff access before launch. If no verified Founder exists, customer updates continue and the missing recipient is logged.
+
+COD orders are confirmed when saved. Online orders are confirmed after payment capture. Mark orders Shipped and Delivered in Orders as each event occurs. Cancellations notify the buyer and Founder. Customers get a separate refund email only after the provider confirms processing or a manager records a completed COD refund. For COD, return the money first. The dashboard button only records the refund.
+
 ## Razorpay refunds
 
 A signed-in customer can request a refund in My Orders. Support and managers use order lookup. Enter a reason and the amount in rupees. Cancellation of a paid order creates an outstanding balance in the queue. A manager can create a request for that balance.

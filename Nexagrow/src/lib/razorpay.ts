@@ -1,3 +1,4 @@
+import { notifyOrder } from './orderEmails';
 import { remainingRefund } from './refundAmounts';
 import { paymentCredentials } from './razorpayConfig';
 import crypto from 'node:crypto';
@@ -85,9 +86,16 @@ export async function reconcile(paymentId: string, owner?: { userId: string; raz
         refundAmount: refunded ? processed / 100 : remaining / 100,
         cancelledAt: current.cancelledAt || new Date(),
       } : {}),
-    } });
+    } }, { new: true });
     if (!updated) continue;
+    if (!cancelled && updated.orderStatus === OrderStatus.Cancelled) {
+      notifyOrder(updated, 'cancelled');
+    }
+    if (processed > previous) {
+      notifyOrder(updated, 'refunded', (processed - previous) / 100);
+    }
     if (!paid && !cancelled && !refundStarted) {
+      notifyOrder(updated, 'placed');
       // Leave carts edited after checkout intact, including when a webhook arrives much later.
       await Cart.updateOne({ userId: order.userId, updatedAt: { $lte: order.createdAt } },
         { $set: { items: [] } }).catch(() => console.warn('Cart cleanup failed after capture'));

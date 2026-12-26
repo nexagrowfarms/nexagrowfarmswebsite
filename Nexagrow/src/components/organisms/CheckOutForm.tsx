@@ -323,7 +323,7 @@ export default function CheckoutForm({
               
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Email *
+                  Email for order updates *
                 </label>
                 <input
                   type="email"

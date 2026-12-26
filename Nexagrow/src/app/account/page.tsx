@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
-import { Package, Eye, CheckCircle, XCircle, Clock, User, Mail, MapPin, ArrowRight } from 'lucide-react';
+import { Package, Truck, Eye, CheckCircle, XCircle, Clock, User, Mail, MapPin, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
 // Type definitions (same as MyOrders.tsx)
@@ -36,7 +36,7 @@ interface Order {
   userEmail: string;
   items: OrderItem[];
   shippingAddress: ShippingAddress;
-  orderStatus: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
+  orderStatus: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   paymentStatus: 'pending' | 'paid';
   paymentMethod: 'cash_on_delivery' | 'razorpay';
   subtotal: number;
@@ -73,6 +73,7 @@ export default function MyAccount(): React.JSX.Element {
   const statusConfig = {
     pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock },
     confirmed: { color: 'bg-blue-100 text-blue-800', icon: Clock },
+    shipped: { color: 'bg-indigo-100 text-indigo-800', icon: Truck },
     delivered: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
     cancelled: { color: 'bg-red-100 text-red-800', icon: XCircle }
   };

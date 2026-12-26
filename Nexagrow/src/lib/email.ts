@@ -2,10 +2,14 @@ import { BRAND } from '@/lib/brand';
 
 const RESEND_API_URL = 'https://api.resend.com/emails';
 
-/**
- * Sends a password reset email via the Resend HTTP API.
- */
-export async function sendPasswordResetEmail(toEmail: string, resetUrl: string): Promise<void> {
+interface Message {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export async function sendEmail(message: Message, idempotencyKey?: string): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
     throw new Error('RESEND_API_KEY is not configured');
@@ -14,6 +18,35 @@ export async function sendPasswordResetEmail(toEmail: string, resetUrl: string):
   const fromEmail =
     process.env.EMAIL_FROM?.trim() || `${BRAND.name} <onboarding@resend.dev>`;
 
+  const body = JSON.stringify({ ...message, from: fromEmail, to: [message.to] });
+  // Only retry a send when Resend can recognise the same message.
+  const attempts = idempotencyKey ? 3 : 1;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(RESEND_API_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
+        body,
+        signal: AbortSignal.timeout(4000),
+      });
+    } catch {
+      if (attempt === attempts) throw Error('Email provider unavailable');
+      continue;
+    }
+    if (response.ok) return;
+    if (attempt === attempts || (response.status < 500 && response.status !== 429)) {
+      throw Error(`Resend API error (${response.status})`);
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+  }
+}
+
+export async function sendPasswordResetEmail(toEmail: string, resetUrl: string): Promise<void> {
   const subject = `Reset your ${BRAND.shortName} password`;
 
   const html = `
@@ -52,23 +85,5 @@ export async function sendPasswordResetEmail(toEmail: string, resetUrl: string):
     'If you did not request this, you can safely ignore this email.',
   ].join('\n');
 
-  const res = await fetch(RESEND_API_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [toEmail],
-      subject,
-      html,
-      text,
-    }),
-  });
-
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    throw new Error(`Resend API error (${res.status}): ${errBody}`);
-  }
+  await sendEmail({ to: toEmail, subject, html, text });
 }

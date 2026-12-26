@@ -1,4 +1,5 @@
 import { checkoutCredentials } from '@/lib/razorpayConfig';
+import { orderEmail } from '@/lib/orderEmails';
 import { matchesQuote } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
@@ -57,6 +58,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const contact = orderEmail(userEmail, session.user.email);
+    if (!contact) return NextResponse.json({ error: 'Enter one valid email address for order updates.' }, { status: 400 });
+
     const conn = await connectDB();
     if (!conn) {
       return NextResponse.json({ error: 'Database connection unavailable' }, { status: 503 });
@@ -88,7 +92,7 @@ export async function POST(request: NextRequest) {
     await Order.create({
       orderId,
       userId: session.user.id,
-      userEmail: userEmail || session.user.email,
+      userEmail: contact,
       items: quote.orderItems,
       shippingAddress: {
         fullName: shippingAddress.fullName.trim(),

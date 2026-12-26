@@ -1,3 +1,4 @@
+import { notifyOrder, notifyOrderChange, orderEmail } from '@/lib/orderEmails';
 import { cancellationBalance } from '@/lib/refundAmounts';
 import { matchesQuote } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from 'next/server';
@@ -55,6 +56,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const contact = orderEmail(userEmail, session.user.email);
+    if (!contact) return NextResponse.json({ error: 'Enter one valid email address for order updates.' }, { status: 400 });
+
     if (paymentMethod !== PaymentMethod.CashOnDelivery) {
       return NextResponse.json(
         { error: 'Online payments must use /api/razorpay/create-order and /api/razorpay/verify' },
@@ -77,7 +81,7 @@ export async function POST(request: NextRequest) {
     const order = new Order({
       orderId,
       userId,
-      userEmail: userEmail || session.user.email,
+      userEmail: contact,
       items: quote.orderItems,
       shippingAddress: {
         fullName: shippingAddress.fullName.trim(),
@@ -101,6 +105,7 @@ export async function POST(request: NextRequest) {
     });
 
     await order.save();
+    notifyOrder(order, 'placed');
 
     try {
       await Cart.findOneAndUpdate(
@@ -190,6 +195,7 @@ export async function GET(request: NextRequest) {
       const [
         totalOrdersCount,
         confirmedOrders,
+        shippedOrders,
         deliveredOrders,
         cancelledOrders,
         orderValueAgg,
@@ -197,10 +203,11 @@ export async function GET(request: NextRequest) {
       ] = await Promise.all([
         Order.countDocuments(),
         Order.countDocuments({ orderStatus: OrderStatus.Confirmed }),
+        Order.countDocuments({ orderStatus: OrderStatus.Shipped }),
         Order.countDocuments({ orderStatus: OrderStatus.Delivered }),
         Order.countDocuments({ orderStatus: OrderStatus.Cancelled }),
         Order.aggregate([
-          { $match: { orderStatus: { $in: [OrderStatus.Confirmed, OrderStatus.Delivered] } } },
+          { $match: { orderStatus: { $in: [OrderStatus.Confirmed, OrderStatus.Shipped, OrderStatus.Delivered] } } },
           { $group: { _id: null, total: { $sum: '$totalAmount' } } },
         ]),
         Order.aggregate([
@@ -223,13 +230,14 @@ export async function GET(request: NextRequest) {
       stats = finance(session.user.role) ? {
         totalOrders: totalOrdersCount,
         confirmedOrders,
+        shippedOrders,
         deliveredOrders,
         cancelledOrders,
         totalOrderValue,
         collectedRevenue,
         pendingRefunds: collectedRevenueAgg[0]?.pending || 0,
         refunded: collectedRevenueAgg[0]?.refunded || 0,
-      } : { totalOrders: totalOrdersCount, confirmedOrders, deliveredOrders, cancelledOrders };
+      } : { totalOrders: totalOrdersCount, confirmedOrders, shippedOrders, deliveredOrders, cancelledOrders };
     }
 
     return NextResponse.json({
@@ -270,6 +278,12 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
+    // Keep fulfilment moving forward while still allowing cancellation for returns.
+    if (orderStatus && orderStatus !== existingOrder.orderStatus && (
+        orderStatus === OrderStatus.Confirmed ||
+        (orderStatus === OrderStatus.Shipped && existingOrder.orderStatus !== OrderStatus.Confirmed))) {
+      return NextResponse.json({ error: 'Invalid order transition' }, { status: 409 });
+    }
     const online = existingOrder.paymentMethod !== PaymentMethod.CashOnDelivery;
     if ((online && (paymentStatus || refundStatus)) ||
         (online && existingOrder.paymentStatus !== PaymentStatus.Paid && orderStatus && orderStatus !== OrderStatus.Cancelled) ||
@@ -291,7 +305,7 @@ export async function PUT(request: NextRequest) {
     }
     const updateData: OrderUpdateData = {};
 
-    if (orderStatus && Object.values(OrderStatus).includes(orderStatus)) {
+    if (orderStatus && orderStatus !== existingOrder.orderStatus && Object.values(OrderStatus).includes(orderStatus)) {
       updateData.orderStatus = orderStatus;
       if (orderStatus === OrderStatus.Delivered) {
         updateData.deliveredAt = new Date();
@@ -318,9 +332,11 @@ export async function PUT(request: NextRequest) {
 
     const order = await Order.findOneAndUpdate({
       _id: existingOrder._id, orderStatus: existingOrder.orderStatus, paymentStatus: existingOrder.paymentStatus,
+      ...(refundStatus ? { refundStatus: 'pending' } : {}),
       processedRefundAmount: existingOrder.processedRefundAmount ?? null,
     }, updateData, { new: true });
     if (!order) return NextResponse.json({ error: 'Refresh order and retry' }, { status: 409 });
+    notifyOrderChange(existingOrder, order);
 
     return NextResponse.json({
       success: true,
@@ -381,6 +397,10 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
+    if (!isAdmin && order.orderStatus === OrderStatus.Shipped) {
+      return NextResponse.json({ error: 'Already shipped. Please contact support for a return.' }, { status: 409 });
+    }
+
     if (order.orderStatus === OrderStatus.Delivered) {
       return NextResponse.json({ error: 'Cannot cancel a delivered order' }, { status: 400 });
     }
@@ -406,6 +426,7 @@ export async function DELETE(request: NextRequest) {
     );
 
     if (!updatedOrder) return NextResponse.json({ error: 'Refresh order and retry' }, { status: 409 });
+    notifyOrder(updatedOrder, 'cancelled');
     return NextResponse.json({
       success: true,
       message: 'Order cancelled successfully',

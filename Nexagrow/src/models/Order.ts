@@ -4,6 +4,7 @@ import { PRICING_UNITS } from '@/lib/pricingUnits';
 export enum OrderStatus {
   Pending = "pending",
   Confirmed = "confirmed",
+  Shipped = "shipped",
   Delivered = "delivered",
   Cancelled = "cancelled"
 }

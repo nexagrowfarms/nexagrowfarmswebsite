@@ -92,7 +92,7 @@ export default function StaffDashboard() {
             'Paid orders · gross': money(stats.collectedRevenue),
             'Refunded': money(stats.refunded), 'Pending refunds': money(stats.pendingRefunds),
             'Orders': stats.totalOrders, 'Confirmed': stats.confirmedOrders,
-            'Delivered': stats.deliveredOrders, 'Cancelled': stats.cancelledOrders,
+            'Shipped': stats.shippedOrders, 'Delivered': stats.deliveredOrders, 'Cancelled': stats.cancelledOrders,
           }).map(([key,value]) => <div key={key}><dt>{key}</dt><dd className="text-2xl font-semibold">{value}</dd></div>)}
         </dl> : <p>Financial totals unavailable. Refresh to retry.</p>}
       </section>}

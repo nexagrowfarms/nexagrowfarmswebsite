@@ -38,8 +38,9 @@ interface Order {
   userEmail: string;
   items: OrderItem[];
   shippingAddress: ShippingAddress;
-  orderStatus: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
+  orderStatus: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   refundStatus?: string;
+  refundAmount?: number;
   processedRefundAmount?: number;
   paymentStatus: 'pending' | 'paid';
   paymentMethod: 'cash_on_delivery' | 'razorpay';
@@ -60,6 +61,7 @@ interface Order {
 interface OrderStats {
   totalOrders: number;
   confirmedOrders: number;
+  shippedOrders: number;
   deliveredOrders: number;
   cancelledOrders: number;
   totalOrderValue: number;
@@ -81,7 +83,7 @@ interface OrdersResponse {
   stats?: OrderStats;
 }
 
-type OrderStatus = 'all' | 'confirmed' | 'delivered' | 'cancelled';
+type OrderStatus = 'all' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
 type PaymentStatusType = 'pending' | 'paid';
 
 export default function AdminOrders(): React.JSX.Element {
@@ -97,9 +99,10 @@ export default function AdminOrders(): React.JSX.Element {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showModal, setShowModal] = useState<boolean>(false);
 
-  const statusColors: Record<'pending' | 'confirmed' | 'delivered' | 'cancelled', string> = {
+  const statusColors: Record<'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled', string> = {
     pending: 'bg-yellow-100 text-yellow-900',
     confirmed: 'bg-blue-100 text-blue-800',
+    shipped: 'bg-indigo-100 text-indigo-800',
     delivered: 'bg-green-100 text-green-800',
     cancelled: 'bg-red-100 text-red-800'
   };
@@ -148,7 +151,7 @@ export default function AdminOrders(): React.JSX.Element {
     }
   }, [isAdmin, status, fetchOrders]);
 
-  const updateOrderStatus = async (orderId: string, newStatus: 'confirmed' | 'delivered' | 'cancelled'): Promise<void> => {
+  const updateOrderStatus = async (orderId: string, newStatus: 'confirmed' | 'shipped' | 'delivered' | 'cancelled'): Promise<void> => {
     try {
       const response = await fetch(`/api/orders`, {
         method: 'PUT',
@@ -159,12 +162,27 @@ export default function AdminOrders(): React.JSX.Element {
       if (response.ok) {
         fetchOrders();
         if (selectedOrder && selectedOrder.orderId === orderId) {
-          setSelectedOrder({ ...selectedOrder, orderStatus: newStatus });
+          setSelectedOrder((await response.json()).order);
         }
+      } else {
+        alert('This order could not be updated. Refresh the order and try again.');
+        fetchOrders();
       }
     } catch (error) {
       console.error('Error updating order status:', error);
     }
+  };
+
+  const recordCashRefund = async (order: Order) => {
+    if (!order.refundAmount) return;
+    if (!confirm(`Have you already returned ${formatCurrency(order.refundAmount)} to the customer? This records the refund and emails them. It does not transfer money.`)) return;
+    const response = await fetch('/api/orders', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: order.orderId, refundStatus: 'refunded' }),
+    }).catch(() => null);
+    if (response?.ok) setSelectedOrder((await response.json()).order);
+    else alert('Could not confirm the refund. Refresh the order before retrying.');
+    fetchOrders();
   };
 
   const updatePaymentStatus = async (orderId: string, newStatus: PaymentStatusType): Promise<void> => {
@@ -370,6 +388,7 @@ export default function AdminOrders(): React.JSX.Element {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">Confirmed</p>
                 <p className="text-2xl font-semibold text-gray-900">{stats.confirmedOrders || 0}</p>
+                <p className="text-sm text-gray-600">Shipped: {stats.shippedOrders || 0}</p>
               </div>
             </div>
           </div>
@@ -427,6 +446,7 @@ export default function AdminOrders(): React.JSX.Element {
               >
                 <option value="all">All Orders</option>
                 <option value="confirmed">Confirmed</option>
+                <option value="shipped">Shipped</option>
                 <option value="delivered">Delivered</option>
                 <option value="cancelled">Cancelled</option>
               </select>
@@ -496,18 +516,20 @@ export default function AdminOrders(): React.JSX.Element {
                         <option value="paid">Paid</option>
                       </select>
                       {order.refundStatus === 'pending' && <p>Refund pending</p>}
+                      {order.refundStatus === 'refunded' && !order.processedRefundAmount && <p>Refund recorded</p>}
                       {!!order.processedRefundAmount && <p>Refunded {formatCurrency(order.processedRefundAmount)}</p>}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <select
                         disabled={order.orderStatus === 'cancelled'}
                         value={order.orderStatus}
-                        onChange={(e) => updateOrderStatus(order.orderId, e.target.value as 'confirmed' | 'delivered' | 'cancelled')}
+                        onChange={(e) => updateOrderStatus(order.orderId, e.target.value as 'confirmed' | 'shipped' | 'delivered' | 'cancelled')}
                         className={`text-xs font-medium px-2 py-1 rounded-full border-0 focus:ring-2 focus:ring-leaf-500 ${statusColors[order.orderStatus]}`}
                       >
                         {order.orderStatus === 'pending' && <option value="pending">Awaiting capture</option>}
                         {(order.paymentMethod === 'cash_on_delivery' || order.paymentStatus === 'paid') && <>
-                          <option value="confirmed">Confirmed</option>
+                          {order.orderStatus === 'confirmed' && <option value="confirmed">Confirmed</option>}
+                          {order.orderStatus !== 'delivered' && <option value="shipped">Shipped</option>}
                           <option value="delivered">Delivered</option>
                         </>}
                         <option value="cancelled">Cancelled</option>
@@ -692,6 +714,12 @@ export default function AdminOrders(): React.JSX.Element {
                   </div>
                 )}
 
+                {selectedOrder.paymentMethod === 'cash_on_delivery' && selectedOrder.refundStatus === 'pending' &&
+                  !!selectedOrder.refundAmount && (
+                    <button type="button" className="underline font-medium" onClick={() => recordCashRefund(selectedOrder)}>
+                      Mark COD refund of {formatCurrency(selectedOrder.refundAmount)} as paid
+                    </button>
+                  )}
                 {/* Admin Actions */}
                 <div className="border-t pt-6">
                   <h3 className="text-lg font-semibold mb-4">Admin Actions</h3>
@@ -701,12 +729,13 @@ export default function AdminOrders(): React.JSX.Element {
                       <select
                         disabled={selectedOrder.orderStatus === 'cancelled'}
                         value={selectedOrder.orderStatus}
-                        onChange={(e) => updateOrderStatus(selectedOrder.orderId, e.target.value as 'confirmed' | 'delivered' | 'cancelled')}
+                        onChange={(e) => updateOrderStatus(selectedOrder.orderId, e.target.value as 'confirmed' | 'shipped' | 'delivered' | 'cancelled')}
                         className="border border-gray-300 rounded-md px-3 py-1 text-sm focus:ring-2 focus:ring-leaf-500"
                       >
                         {selectedOrder.orderStatus === 'pending' && <option value="pending">Awaiting capture</option>}
                         {(selectedOrder.paymentMethod === 'cash_on_delivery' || selectedOrder.paymentStatus === 'paid') && <>
-                          <option value="confirmed">Confirmed</option>
+                          {selectedOrder.orderStatus === 'confirmed' && <option value="confirmed">Confirmed</option>}
+                          {selectedOrder.orderStatus !== 'delivered' && <option value="shipped">Shipped</option>}
                           <option value="delivered">Delivered</option>
                         </>}
                         <option value="cancelled">Cancelled</option>

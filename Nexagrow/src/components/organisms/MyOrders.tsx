@@ -38,7 +38,7 @@ interface Order {
   userEmail: string;
   items: OrderItem[];
   shippingAddress: ShippingAddress;
-  orderStatus: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
+  orderStatus: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   refundStatus?: string;
   paymentStatus: 'pending' | 'paid';
   paymentMethod: 'cash_on_delivery' | 'razorpay';
@@ -67,7 +67,7 @@ interface OrdersResponse {
   };
 }
 
-type OrderStatus = 'all' | 'confirmed' | 'delivered' | 'cancelled';
+type OrderStatus = 'all' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
 
 const getReviewLink = (order: Order): string => {
   const firstItem = order.items[0];
@@ -92,6 +92,7 @@ export default function MyOrders(): React.JSX.Element {
   const statusConfig = {
     pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock },
     confirmed: { color: 'bg-blue-100 text-blue-800', icon: Clock },
+    shipped: { color: 'bg-indigo-100 text-indigo-800', icon: Truck },
     delivered: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
     cancelled: { color: 'bg-red-100 text-red-800', icon: XCircle }
   };
@@ -294,6 +295,7 @@ export default function MyOrders(): React.JSX.Element {
               >
                 <option value="all">All Orders</option>
                 <option value="confirmed">Confirmed</option>
+                <option value="shipped">Shipped</option>
                 <option value="delivered">Delivered</option>
                 <option value="cancelled">Cancelled</option>
               </select>
@@ -390,6 +392,7 @@ export default function MyOrders(): React.JSX.Element {
                       <Truck className="w-4 h-4 text-gray-400" />
                       <span className="text-sm text-gray-600">
                         {order.orderStatus === 'confirmed' && 'Order confirmed, preparing for shipment'}
+                        {order.orderStatus === 'shipped' && 'Your order is on its way'}
                         {order.orderStatus === 'delivered' && 'Order delivered successfully'}
                         {order.orderStatus === 'cancelled' && `Cancelled: ${order.cancellationReason || 'Order cancelled'}`}
                       </span>
