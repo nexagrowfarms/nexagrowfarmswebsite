@@ -1,4 +1,5 @@
 import { remainingRefund } from '@/lib/refundAmounts';
+import { notifyRefund } from '@/lib/notifications';
 import { randomUUID } from 'node:crypto';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -60,20 +61,29 @@ export async function POST(req: Request) {
       return error('Check refund amount and reason.');
     }
 
+    const id = randomUUID();
     const result = await Order.updateOne(filter, {
       $set: {
         ...(order.refundStatus === 'pending' ? { refundAmount: maximum / 100 } : {}),
-        refundRequest: { id: randomUUID(), amount: data.amount, reason: data.reason.trim(),
+        refundRequest: { id, amount: data.amount, reason: data.reason.trim(),
           state: 'requested', requestedBy: actor, requestedAt: new Date() } },
       ...(previous ? { $push: { refundHistory: previous } } : {}),
     });
-    return result.modifiedCount ? Response.json({ state: 'requested' }) : conflict();
+    if (!result.modifiedCount) return conflict();
+    notifyRefund(order, { id, amount: data.amount }, 'requested');
+    return Response.json({ state: 'requested' });
   }
   if (!previous || previous.id !== data.id) return conflict();
   const review = { 'refundRequest.reviewedBy': actor, 'refundRequest.reviewedAt': new Date() };
   if (data.action === 'reject' && previous.state === 'requested') {
-    const result = await Order.updateOne(filter, { $set: { ...review, 'refundRequest.state': 'rejected' } });
-    return result.modifiedCount ? Response.json({ state: 'rejected' }) : conflict();
+    const explanation = typeof data.explanation === 'string' ? data.explanation.trim() : '';
+    if (!explanation || explanation.length > 300) return error('Enter a customer-facing reason in 1–300 characters.');
+    const result = await Order.updateOne(filter, { $set: {
+      ...review, 'refundRequest.state': 'rejected', 'refundRequest.explanation': explanation,
+    } });
+    if (!result.modifiedCount) return conflict();
+    notifyRefund(order, previous, 'rejected', explanation);
+    return Response.json({ state: 'rejected' });
   }
   const first = previous.state === 'requested' && data.action === 'approve';
   if (!first && !(data.action === 'retry' && ['submitting','pending'].includes(previous.state))) return conflict();
@@ -88,8 +98,11 @@ export async function POST(req: Request) {
     if (!result.modifiedCount) return conflict();
   }
   try {
-    return await submitRefund(order.razorpayPaymentId, order.razorpayOrderId, total, processed, previous);
+    const response = await submitRefund(order.razorpayPaymentId, order.razorpayOrderId, total, processed, previous);
+    if (!response.ok && first) notifyRefund(order, previous, 'uncertain');
+    return response;
   } catch {
+    if (first) notifyRefund(order, previous, 'uncertain');
     return error('Check Razorpay. Use Check / retry on this same request if its status is uncertain.', 503);
   }
 }

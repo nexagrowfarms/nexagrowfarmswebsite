@@ -50,6 +50,9 @@ function observeOrderEmails(t) {
 
 test('signed callbacks and webhook share an atomic capture transition', async t => {
   const messages = observeOrderEmails(t);
+  const late = [];
+  mocks['./notifications'] = { notifyCancelledPayment: order => late.push(order.orderId) };
+  t.after(() => { delete mocks['./notifications']; });
   assert.ok(Order.schema.indexes().some(([key, opts]) => key.razorpayPaymentId && opts.unique && opts.sparse));
   const payment = { id: 'pay_1', order_id: 'order_1', currency: 'INR', amount: 38400, status: 'authorized' };
   mocks.razorpay = class { payments = {
@@ -106,6 +109,8 @@ test('signed callbacks and webhook share an atomic capture transition', async t 
   assert.equal(record.orderStatus, 'cancelled');
   assert.equal(record.refundStatus, 'pending');
   assert.equal(record.refundAmount, 384);
+  await hook();
+  assert.deepEqual(late, ['one']);
   assert.equal(messages.length, 1); // Late capture must not re-confirm a cancelled order.
   payment.amount_refunded = 10000;
   await hook();
@@ -400,6 +405,11 @@ test('checkout to signed capture and delayed partial and full refunds', async t 
   const { cartTotals } = load('@/lib/checkoutTotals');
   const cartItems = [{ product, quantity: 1, selectedPricing: pricing[0] }];
   const totals = cartTotals(cartItems);
+  const events = [];
+  mocks['./notifications'] = mocks['@/lib/notifications'] = {
+    notifyRefund: (_order, _request, event) => events.push(event),
+  };
+  t.after(() => { delete mocks['./notifications']; delete mocks['@/lib/notifications']; });
   const payment = { id: 'pay_demo', status: 'authorized', captured: false };
   const refunds = [];
   let record, clears = 0;
@@ -632,6 +642,11 @@ test('paid order to requested, reviewed, submitted and reconciled refunds with t
   t.mock.method(User, 'updateOne', async () => ({ modifiedCount: 1 }));
   t.mock.method(Date, 'now', () => 59000);
   process.env.ADMIN_TOTP_KEYS = JSON.stringify({ staff: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' });
+  const events = [];
+  mocks['./notifications'] = mocks['@/lib/notifications'] = {
+    notifyRefund: (_order, _request, event) => events.push(event),
+  };
+  t.after(() => { delete mocks['./notifications']; delete mocks['@/lib/notifications']; });
   const payment = { id: 'pay_demo', order_id: 'order_demo', amount: 38400, currency: 'INR',
     status: 'captured', captured: true, amount_refunded: 0, fee: 930, tax: 142 };
   const record = { _id: 'fixture', orderId: 'ORD-TEST', paymentStatus: 'paid', paymentMethod: 'razorpay',
@@ -657,8 +672,11 @@ test('paid order to requested, reviewed, submitted and reconciled refunds with t
     }
     return { modifiedCount: 1 };
   });
-  t.mock.method(Order, 'findOneAndUpdate', async (filter, patch) =>
-    matches(filter) ? Object.assign(record, patch.$set) : null);
+  t.mock.method(Order, 'findOneAndUpdate', async (filter, patch) => {
+    if (!matches(filter)) return null;
+    await Order.updateOne(filter, patch);
+    return structuredClone(record);
+  });
   t.mock.method(global, 'fetch', async (url, opts) => {
     if (opts.method === 'GET') return Response.json(url.includes('?') ? { items: refunds } : payment);
     assert.equal(url, 'https://api.razorpay.com/v1/payments/pay_demo/refund');
@@ -675,7 +693,7 @@ test('paid order to requested, reviewed, submitted and reconciled refunds with t
   const webhook = load('@/app/api/razorpay/webhook/route').POST;
   const post = (action, amount = 10000, code = '287082') => POST(new Request('https://example.org/api/refunds', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ action, amount, code, id: record.refundRequest?.id, orderId: record.orderId, reason: 'Damaged pack' }),
+    body: JSON.stringify({ action, amount, code, id: record.refundRequest?.id, orderId: record.orderId, reason: 'Damaged pack', explanation: action === 'reject' ? 'The pack is outside the return window.' : undefined }),
   }));
   const deliver = (entity, status) => {
     entity.status = status;
@@ -707,6 +725,8 @@ test('paid order to requested, reviewed, submitted and reconciled refunds with t
   assert.equal((await post('approve')).status,409);
   assert.equal((await deliver(refunds[0],'failed')).status,200);
   assert.equal(record.refundRequest.state,'failed');
+  assert.equal((await deliver(refunds[0],'failed')).status,200);
+  assert.deepEqual(events, ['requested','rejected','requested','uncertain','pending','failed']);
   assert.equal((await post('request')).status,200);
   assert.equal((await post('approve')).status,200);
   payment.amount_refunded = 10000;
@@ -825,6 +845,7 @@ test('password reset claims the cooldown atomically and consumes the token while
   let emails = 0;
   t.mock.method(global, 'fetch', async (_url, options) => {
     emails++;
+    assert.match(JSON.parse(options.body).reply_to, /^support@/);
     rawToken = JSON.parse(options.body).text.match(/token=([a-f0-9]{64})/)[1];
     return Response.json({ id: 'fixture' });
   });
@@ -985,6 +1006,9 @@ test('order emails use separate recipients, a verified founder and escaped order
     assert.equal(mail.url, 'https://api.resend.com/emails');
     assert.match(mail.subject,/ORD-TEST/);
     assert.equal(mail.to.length,1);
+    const { inbox } = load('@/lib/email');
+    assert.ok(mail.from.endsWith('<' + inbox.orders + '>'));
+    assert.equal(mail.reply_to, internal.includes(mail) ? load('@/lib/brand').BRAND.email : inbox.orders);
     assert.match(mail.text,/₹698.00/);
     assert.doesNotMatch(mail.html,/<em>test|Private notes/);
     assert.match(mail.html,/&lt;em&gt;/);
@@ -1017,11 +1041,12 @@ test('staff status changes notify once after a successful write and COD refund c
   mocks['@/lib/adminAuth'] = { requireAdmin: async () => ({ ok: true }) };
   t.after(() => { if (oldAuth) mocks['@/lib/adminAuth'] = oldAuth; else delete mocks['@/lib/adminAuth']; });
   const fixture = { orderId: 'ORD-TEST', paymentMethod: 'cash_on_delivery', paymentStatus: 'paid',
-    orderStatus: 'confirmed', totalAmount: 500 };
+    orderStatus: 'confirmed', totalAmount: 500, userEmail: 'buyer@example.org' };
   t.mock.method(Order, 'findOne', async () => ({ ...fixture }));
   t.mock.method(Order, 'findOneAndUpdate', async (query, patch) => {
+    if (query.deliveryAttemptedAt === null && fixture.deliveryAttemptedAt) return null;
     if (query.refundStatus && fixture.refundStatus !== query.refundStatus) return null;
-    return Object.assign(fixture, patch);
+    return Object.assign(fixture, patch.$set ?? patch);
   });
   const queued = [];
   const previousKey = process.env.RESEND_API_KEY;
@@ -1036,10 +1061,97 @@ test('staff status changes notify once after a successful write and COD refund c
   t.mock.method(mocks['next/server'], 'after', () => queued.push(fixture.refundStatus === 'refunded' ? 'refunded' : fixture.orderStatus));
   const { PUT } = load('@/app/api/orders/route');
   const change = body => PUT(request({ orderId: fixture.orderId, ...body }));
-  for (const orderStatus of ['shipped','shipped','delivered']) assert.equal((await change({ orderStatus })).status,200);
+  const missed = () => change({ action: 'missed-delivery' });
+  assert.equal((await missed()).status,409);
+  assert.equal((await change({ orderStatus: 'shipped' })).status,200);
+  assert.equal((await missed()).status,200);
+  assert.equal(fixture.orderStatus, 'shipped');
+  assert.equal((await missed()).status,409);
+  for (const orderStatus of ['shipped','delivered']) assert.equal((await change({ orderStatus })).status,200);
   assert.equal((await change({ orderStatus:'shipped' })).status,409);
   assert.equal((await change({ orderStatus:'cancelled' })).status,200);
   assert.equal((await change({ refundStatus:'refunded' })).status,200);
   assert.equal((await change({ refundStatus:'refunded' })).status,409);
-  assert.deepEqual(queued,['shipped','delivered','cancelled','refunded']);
+  assert.deepEqual(queued,['shipped','shipped','delivered','cancelled','cancelled','refunded']);
+});
+
+function captureNotices(t) {
+  const previous = { VERCEL_ENV: process.env.VERCEL_ENV, RESEND_API_KEY: process.env.RESEND_API_KEY };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.VERCEL_ENV = 'production';
+  process.env.RESEND_API_KEY = 'fixture';
+  const jobs = [], sent = [];
+  t.mock.method(mocks['next/server'], 'after', job => jobs.push(job));
+  t.mock.method(global, 'fetch', async (_url, options) => {
+    sent.push({ ...JSON.parse(options.body), key: options.headers['Idempotency-Key'] });
+    return Response.json({ id: 'fixture' });
+  });
+  return async () => {
+    await Promise.all(jobs.splice(0).map(fn => fn()));
+    return sent.splice(0);
+  };
+}
+
+test('enquiries get a shared reference and a private team copy with customer Reply-To', async t => {
+  const flush = captureNotices(t);
+  const { BRAND } = load('@/lib/brand');
+  const { inbox } = load('@/lib/email');
+  const Enquiry = load('@/models/Enquiry').default;
+  t.mock.method(Enquiry.prototype, 'save', async function () { return this; });
+  const { POST } = load('@/app/api/enquiries/route');
+  const submit = email => POST(new Request('https://example.org/api/enquiries', {
+    method: 'POST', body: JSON.stringify({ name: 'Test', phone: '9876543210',
+      email, product: 'Moringa', message: '<strong>Test</strong>' }),
+  }));
+  assert.equal((await submit('x@example.org,b@example.org')).status, 400);
+  assert.deepEqual(await flush(), []);
+  const response = await submit('buyer@example.org');
+  assert.equal(response.status, 201);
+  const reference = (await response.json()).data.id.toUpperCase();
+  const [team, customer] = await flush();
+  assert.deepEqual(team.to, [BRAND.email]);
+  assert.equal(team.reply_to, 'buyer@example.org');
+  assert.deepEqual(customer.to, ['buyer@example.org']);
+  assert.equal(customer.reply_to, inbox.support);
+  for (const message of [team, customer]) {
+    assert.ok(message.subject.includes(reference));
+    assert.ok(message.from.includes('<' + inbox.support + '>'));
+    assert.match(message.html, /&lt;strong&gt;Test/);
+  }
+  assert.doesNotMatch(customer.text, /9876543210|admin\//);
+});
+
+test('refund, delivery and security emails route separately and keep team details private', async t => {
+  const flush = captureNotices(t);
+  const { inbox } = load('@/lib/email');
+  const { notifyRefund, notifyMissedDelivery, notifySecurity, notifyCancelledPayment } = load('@/lib/notifications');
+  const buyer = 'customer@example.org';
+  const order = { orderId: 'TEST', userEmail: buyer };
+  const request = { id: 'fixture', amount: 10000 };
+  notifyRefund(order, request, 'requested');
+  notifyRefund(order, request, 'rejected', 'Outside <window>');
+  notifyRefund(order, request, 'failed');
+  notifyRefund(order, request, 'uncertain');
+  notifyRefund(order, request, 'pending');
+  notifyMissedDelivery(order);
+  notifyCancelledPayment(order);
+  notifySecurity(buyer, 'Password updated', false);
+  notifySecurity('staff@example.org', 'Staff role changed', true);
+  const sent = await flush();
+  assert.equal(new Set(sent.map(item => item.key)).size, 12);
+  assert.equal(sent.filter(item => item.to[0] === inbox.finance).length, 4);
+  assert.equal(sent.filter(item => item.to[0] === inbox.security).length, 1);
+  const customer = sent.filter(item => item.to[0] === buyer);
+  assert.deepEqual(customer.map(item => item.reply_to), [inbox.orders, inbox.support, inbox.support,
+    inbox.orders, inbox.orders, inbox.security]);
+  assert.match(customer[1].html, /Outside &lt;window&gt;/);
+  for (const item of sent) {
+    assert.equal(item.to.length, 1);
+    if (item.to[0] === buyer) assert.doesNotMatch(item.text, /admin\/|fixture|staff@example/);
+  }
 });

@@ -51,6 +51,7 @@ interface Order {
   notes?: string;
   adminNotes?: string;
   estimatedDelivery?: string;
+  deliveryAttemptedAt?: string;
   deliveredAt?: string;
   cancelledAt?: string;
   cancellationReason?: string;
@@ -171,6 +172,17 @@ export default function AdminOrders(): React.JSX.Element {
     } catch (error) {
       console.error('Error updating order status:', error);
     }
+  };
+
+  const reportMissedDelivery = async (order: Order) => {
+    if (!confirm('Record a failed delivery attempt and email the customer for a new delivery time?')) return;
+    const response = await fetch('/api/orders', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: order.orderId, action: 'missed-delivery' }),
+    }).catch(() => null);
+    if (response?.ok) setSelectedOrder((await response.json()).order);
+    else alert('Could not record the delivery attempt. Refresh the order and check its status.');
+    fetchOrders();
   };
 
   const recordCashRefund = async (order: Order) => {
@@ -720,6 +732,11 @@ export default function AdminOrders(): React.JSX.Element {
                       Mark COD refund of {formatCurrency(selectedOrder.refundAmount)} as paid
                     </button>
                   )}
+                {selectedOrder.orderStatus === 'shipped' && (selectedOrder.deliveryAttemptedAt
+                  ? <p>Delivery attempt recorded on {formatDate(selectedOrder.deliveryAttemptedAt)}</p>
+                  : <button type="button" className="underline font-medium" onClick={() => reportMissedDelivery(selectedOrder)}>
+                    Record missed delivery and email customer
+                  </button>)}
                 {/* Admin Actions */}
                 <div className="border-t pt-6">
                   <h3 className="text-lg font-semibold mb-4">Admin Actions</h3>

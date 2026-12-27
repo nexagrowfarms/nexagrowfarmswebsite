@@ -1,6 +1,7 @@
+import { notifyCancelledPayment } from './notifications';
 import { after } from 'next/server';
 import { BRAND } from '@/lib/brand';
-import { sendEmail } from '@/lib/email';
+import { sendEmail, escapeHtml, inbox } from '@/lib/email';
 import User from '@/lib/User';
 import { type IOrder, OrderStatus, PaymentMethod, PaymentStatus } from '@/models/Order';
 
@@ -8,11 +9,6 @@ type Event = 'placed' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
 type Audience = 'customer' | 'founder';
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 const money = (amount: number) => inr.format(amount);
-
-function escapeHtml(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-}
 
 // Checkout allows a contact email different from the user's sign-in address.
 export function orderEmail(input: unknown, fallback?: string | null) {
@@ -76,7 +72,7 @@ function message(order: IOrder, event: Event, audience: Audience, refund: number
   const link = BRAND.url + (founder ? '/admin/orders' : '/my-orders');
   const action = founder ? 'Open orders dashboard' : 'View my orders';
   const subject = `${BRAND.shortName} · ${title} · ${orderId}`;
-  const text = [subject, '', intro[event], '', ...details, '', action + ': ' + link, BRAND.email].join('\n');
+  const text = [subject, '', intro[event], '', ...details, '', action + ': ' + link, inbox.orders].join('\n');
   const html = `<div style="max-width:560px;margin:auto;font:16px/1.5 Arial,sans-serif;color:#183829">
     <p>${escapeHtml(BRAND.name)}</p>
     <h1 style="font-size:23px">${title}</h1>
@@ -84,7 +80,7 @@ function message(order: IOrder, event: Event, audience: Audience, refund: number
     <p>${escapeHtml(intro[event])}</p>
     <div style="background:#f4f5ec;padding:18px;border-radius:10px">${details.map(escapeHtml).join('<br>')}</div>
     <p><a style="color:#204735" href="${link}">${action}</a></p>
-    <p>Questions? <a href="mailto:${BRAND.email}">${BRAND.email}</a></p>
+    <p>Questions? <a href="mailto:${inbox.orders}">${inbox.orders}</a></p>
   </div>`;
   return { subject, text, html };
 }
@@ -103,7 +99,8 @@ async function deliver(order: IOrder, event: Event, audience: Audience, refund: 
   const to = orderEmail(recipient);
   if (!to) throw Error('No eligible recipient');
   const revision = event === 'refunded' ? '/' + Math.round((order.processedRefundAmount ?? 0) * 100) : '';
-  await sendEmail({ to, ...message(order, event, audience, refund) },
+  await sendEmail({ to, sender: 'orders', replyTo: audience === 'founder' ? BRAND.email : inbox.orders,
+    ...message(order, event, audience, refund) },
     `order/${order.orderId}/${event}/${audience}${revision}`);
 }
 
@@ -114,6 +111,7 @@ export function notifyOrder(order: IOrder, event: Event, refund = 0) {
     console.error('[Order email] Missing Resend configuration');
     return;
   }
+  if (event === 'cancelled' && order.refundStatus === 'pending') notifyCancelledPayment(order);
   const audiences: Audience[] = event === 'placed' || event === 'cancelled' ? ['customer', 'founder'] : ['customer'];
   after(async () => {
     await Promise.all(audiences.map(async audience => {

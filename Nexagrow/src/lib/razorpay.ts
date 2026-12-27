@@ -1,3 +1,4 @@
+import { notifyCancelledPayment } from './notifications';
 import { notifyOrder } from './orderEmails';
 import { remainingRefund } from './refundAmounts';
 import { paymentCredentials } from './razorpayConfig';
@@ -88,6 +89,7 @@ export async function reconcile(paymentId: string, owner?: { userId: string; raz
       } : {}),
     } }, { new: true });
     if (!updated) continue;
+    if (!paid && cancelled && remaining > 0) notifyCancelledPayment(updated);
     if (!cancelled && updated.orderStatus === OrderStatus.Cancelled) {
       notifyOrder(updated, 'cancelled');
     }

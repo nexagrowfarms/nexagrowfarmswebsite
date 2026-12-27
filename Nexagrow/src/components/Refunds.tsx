@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-type Entry = { id: string; state: string; amount: number; reason?: string; requestedAt?: string };
+type Entry = { id: string; state: string; amount: number; reason?: string; explanation?: string; requestedAt?: string };
 type Purchase = {
   orderId: string; totalAmount?: number; paymentStatus: string; paymentMethod: string;
   refundStatus?: string; processedRefundAmount?: number; refundRequest?: Entry; refundHistory?: Entry[];
@@ -64,7 +64,7 @@ export function RefundPanel({ order, manager = false, refresh }: {
     try {
       const res = await fetch('/api/refunds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, orderId: order.orderId, id: current?.id,
-          amount: Math.round(Number(fields?.get('amount')) * 100), reason: fields?.get('reason'), code: fields?.get('code') }) });
+          amount: Math.round(Number(fields?.get('amount')) * 100), reason: fields?.get('reason'), explanation: fields?.get('explanation'), code: fields?.get('code') }) });
       const result = await res.json();
       setNotice(result.error || 'Refund ' + result.state);
     } catch { setNotice('Refresh to check the refund status before retrying.'); }
@@ -73,7 +73,7 @@ export function RefundPanel({ order, manager = false, refresh }: {
   return <div className="my-4 space-y-2 text-sm text-green-950">
     {!!order.processedRefundAmount && <p>Refund processed · ₹{order.processedRefundAmount.toFixed(2)}</p>}
     {order.refundHistory?.map((entry,i) => <p key={i}>{rupees(entry.amount)} · {entry.state} · {new Date(entry.requestedAt!).toLocaleDateString()}</p>)}
-    {current && <p>Refund {rupees(current.amount)} · {current.state} {current.reason && ' · ' + current.reason}</p>}
+    {current && <p>Refund {rupees(current.amount)} · {current.state} {current.reason && ' · ' + current.reason}{current.explanation && ' · ' + current.explanation}</p>}
     {!pending && (remaining === undefined || remaining > 0) && order.refundStatus !== 'refunded' && <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer underline">Request a refund</summary>
       {open && <RefundForm key={JSON.stringify([order.orderId, current?.id, remaining])}
@@ -86,7 +86,20 @@ export function RefundPanel({ order, manager = false, refresh }: {
     }}>
       <label>Fresh authenticator code<input required name="code" inputMode="numeric" pattern="[0-9]{6}" autoComplete="off"/></label>
       <button disabled={busy}>{current.state === 'requested' ? 'Approve and refund' : 'Check / retry'}</button>
-      {current.state === 'requested' && <button type="button" disabled={busy} onClick={() => send('reject')}>Reject</button>}
+      {current.state === 'requested' && <>
+        <label>Reason if declining (sent to the customer)
+          <input className="block border p-2" name="explanation" maxLength={300} />
+        </label>
+        <button type="button" disabled={busy} onClick={e => {
+          const form = e.currentTarget.form!;
+          const fields = new FormData(form);
+          if (!String(fields.get('explanation')).trim()) {
+            setNotice('Enter a customer-facing reason before declining.');
+            return;
+          }
+          send('reject', fields);
+        }}>Reject</button>
+      </>}
     </form>}
     {notice && <p role="status">{notice}</p>}
   </div>;

@@ -1,8 +1,20 @@
+import { after } from 'next/server';
 import { BRAND } from '@/lib/brand';
 
 const RESEND_API_URL = 'https://api.resend.com/emails';
 
+export const inbox = {
+  orders: 'orders@' + BRAND.domain,
+  support: 'support@' + BRAND.domain,
+  finance: 'finance@' + BRAND.domain,
+  security: 'security@' + BRAND.domain,
+};
+
+// The default sender remains the configured password-reset address.
+type Sender = keyof typeof inbox;
 interface Message {
+  sender?: Sender;
+  replyTo?: string;
   to: string;
   subject: string;
   html: string;
@@ -15,10 +27,14 @@ export async function sendEmail(message: Message, idempotencyKey?: string): Prom
     throw new Error('RESEND_API_KEY is not configured');
   }
 
-  const fromEmail =
+  const { sender, replyTo, to, ...content } = message;
+  const fromEmail = sender ? `${BRAND.name} <${inbox[sender]}>` :
     process.env.EMAIL_FROM?.trim() || `${BRAND.name} <onboarding@resend.dev>`;
 
-  const body = JSON.stringify({ ...message, from: fromEmail, to: [message.to] });
+  const body = JSON.stringify({
+    ...content, from: fromEmail, to: [to],
+    reply_to: replyTo ?? (sender ? inbox[sender] : inbox.support),
+  });
   // Only retry a send when Resend can recognise the same message.
   const attempts = idempotencyKey ? 3 : 1;
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -44,6 +60,44 @@ export async function sendEmail(message: Message, idempotencyKey?: string): Prom
     }
     await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
   }
+}
+
+export function escapeHtml(value: string) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
+interface Notice {
+  sender: Sender;
+  to: string;
+  replyTo?: string;
+  title: string;
+  lines: string[];
+  link?: { path: string; label: string };
+}
+
+// Schedule after the database write. Keep provider failures separate from the business action.
+export function scheduleNotice(key: string, notice: Notice) {
+  if (process.env.VERCEL_ENV === 'preview') return;
+  if (!process.env.RESEND_API_KEY?.trim()) {
+    console.error('[Email] Missing Resend configuration');
+    return;
+  }
+  after(async () => {
+    const { title, lines, link, ...envelope } = notice;
+    const text = [BRAND.name, title, ...lines, link && link.label + ': ' + BRAND.url + link.path]
+      .filter(Boolean).join('\n\n');
+    const html = `<div style="max-width:560px;margin:auto;font:16px/1.5 Arial,sans-serif;color:#183829">
+      <p>${escapeHtml(BRAND.name)}</p><h1 style="font-size:22px">${escapeHtml(title)}</h1>
+      ${lines.map(line => `<p style="white-space:pre-line">${escapeHtml(line)}</p>`).join('')}
+      ${link ? `<p><a href="${BRAND.url}${link.path}">${escapeHtml(link.label)}</a></p>` : ''}
+    </div>`;
+    try {
+      await sendEmail({ ...envelope, text, html, subject: BRAND.shortName + ' · ' + title }, key);
+    } catch {
+      console.error('[Email] Delivery failed', { event: key.split('/')[0], sender: notice.sender });
+    }
+  });
 }
 
 export async function sendPasswordResetEmail(toEmail: string, resetUrl: string): Promise<void> {

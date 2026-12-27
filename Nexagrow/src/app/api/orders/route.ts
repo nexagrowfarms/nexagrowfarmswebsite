@@ -1,4 +1,5 @@
 import { notifyOrder, notifyOrderChange, orderEmail } from '@/lib/orderEmails';
+import { notifyMissedDelivery } from '@/lib/notifications';
 import { cancellationBalance } from '@/lib/refundAmounts';
 import { matchesQuote } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from 'next/server';
@@ -170,8 +171,8 @@ export async function GET(request: NextRequest) {
 
     const projection = isAdmin ? undefined : [
       'orderId', 'paymentMethod', 'paymentStatus', 'orderStatus', 'totalAmount', 'tax', 'subtotal',
-      'shippingCost', 'estimatedDelivery', 'deliveredAt', 'cancelledAt', 'cancellationReason',
-      'refundRequest.id', 'refundRequest.amount', 'refundRequest.state', 'refundRequest.requestedAt',
+      'shippingCost', 'deliveryAttemptedAt', 'estimatedDelivery', 'deliveredAt', 'cancelledAt', 'cancellationReason',
+      'refundRequest.id', 'refundRequest.explanation', 'refundRequest.amount', 'refundRequest.state', 'refundRequest.requestedAt',
       'refundHistory.amount', 'refundHistory.state', 'refundHistory.requestedAt',
       'createdAt', 'refundAmount', 'refundStatus', 'processedRefundAmount',
       'items.productId', 'items.productName', 'items.productImage', 'items.quantity', 'items.itemTotal',
@@ -276,6 +277,18 @@ export async function PUT(request: NextRequest) {
     const existingOrder = await Order.findOne({ orderId });
     if (!existingOrder) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+
+    if (body.action === 'missed-delivery') {
+      if (!existingOrder.userEmail || existingOrder.orderStatus !== OrderStatus.Shipped) {
+        return NextResponse.json({ error: 'Check the order email and shipping status.' }, { status: 409 });
+      }
+      const order = await Order.findOneAndUpdate({
+        _id: existingOrder._id, orderStatus: OrderStatus.Shipped, deliveryAttemptedAt: null,
+      }, { $set: { deliveryAttemptedAt: new Date() } }, { new: true });
+      if (!order) return NextResponse.json({ error: 'Already recorded or order changed.' }, { status: 409 });
+      notifyMissedDelivery(order);
+      return NextResponse.json({ success: true, order });
     }
 
     // Keep fulfilment moving forward while still allowing cancellation for returns.

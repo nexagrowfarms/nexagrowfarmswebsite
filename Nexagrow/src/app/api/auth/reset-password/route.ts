@@ -1,3 +1,5 @@
+import { notifySecurity } from '@/lib/notifications';
+import { isStaff } from '@/lib/roles';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -65,6 +67,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    notifySecurity(updatedUser.email, 'Your account password has been changed.', isStaff(updatedUser.role));
     return NextResponse.json(
       { message: 'Password updated successfully. You can now sign in.' },
       { status: 200 }

@@ -1,5 +1,6 @@
 import { Order, type RefundRequest } from '@/models/Order';
 import { checkoutCredentials } from './razorpayConfig';
+import { notifyRefund } from './notifications';
 import { reconcile } from './razorpay';
 
 interface ProviderRefund {
@@ -22,16 +23,20 @@ export async function syncRefund(refund: ProviderRefund) {
   }
   const match = [{ 'refundRequest.providerId': refund.id },
     ...(refund.receipt ? [{ 'refundRequest.id': refund.receipt }] : [])];
-  await Order.updateOne({
+  // Only the first transition can send a pending or failure notice, including webhook retries.
+  const updated = await Order.findOneAndUpdate({
     razorpayPaymentId: refund.payment_id,
-    'refundRequest.state': { $in: ['submitting','pending'] },
+    'refundRequest.state': refund.status === 'pending' ? 'submitting' : { $in: ['submitting','pending'] },
     'refundRequest.amount': refund.amount,
     $or: match,
   }, { $set: {
     'refundRequest.providerId': refund.id,
     'refundRequest.state': refund.status,
     ...(refund.status === 'pending' ? {} : { 'refundRequest.finishedAt': new Date() }),
-  } });
+  } }, { new: true, projection: { orderId: 1, userEmail: 1, refundRequest: 1 } });
+  if (updated?.refundRequest && (refund.status === 'pending' || refund.status === 'failed')) {
+    notifyRefund(updated, updated.refundRequest, refund.status);
+  }
   return Response.json({ state: refund.status });
 }
 

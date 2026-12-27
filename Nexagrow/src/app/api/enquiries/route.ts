@@ -1,3 +1,5 @@
+import { notifyEnquiry } from '@/lib/notifications';
+import { orderEmail } from '@/lib/orderEmails';
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import Enquiry from '@/models/Enquiry';
@@ -55,7 +57,10 @@ export async function POST(request: NextRequest) {
     const { name, email, phone, product, quantity, price, message } = body;
 
     // Basic validation
-    if (!name || !email || !phone || !product) {
+    const customer = orderEmail(email);
+    if (!customer || typeof name !== 'string' || !name.trim() || typeof phone !== 'string' ||
+        !phone.trim() || typeof product !== 'string' || !product.trim() || product.length > 160 ||
+        [quantity, price, message].some(value => value != null && typeof value !== 'string')) {
       return NextResponse.json(
         {
           success: false,
@@ -65,10 +70,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create new enquiry - product field accepts any string value now
+    if (message && message.length > 1000) {
+      return NextResponse.json({ success: false, message: 'Please use up to 1000 characters.' }, { status: 400 });
+    }
     const enquiry = new Enquiry({
       name: name.trim(),
-      email: email.toLowerCase().trim(),
+      email: customer.toLowerCase(),
       phone: phone.trim(),
       product: product.trim(),
       quantity: quantity?.trim() || 'Not specified',
@@ -78,13 +85,7 @@ export async function POST(request: NextRequest) {
 
     await enquiry.save();
 
-    console.log('New enquiry received:', {
-      id: enquiry._id,
-      name: enquiry.name,
-      email: enquiry.email,
-      product: enquiry.product,
-      timestamp: enquiry.createdAt
-    });
+    notifyEnquiry(String(enquiry._id), enquiry);
 
     return NextResponse.json(
       {

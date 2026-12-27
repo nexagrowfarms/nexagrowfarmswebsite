@@ -48,6 +48,7 @@ interface Order {
   totalAmount: number;
   notes?: string;
   estimatedDelivery?: string;
+  deliveryAttemptedAt?: string;
   deliveredAt?: string;
   cancelledAt?: string;
   cancellationReason?: string;
@@ -392,7 +393,9 @@ export default function MyOrders(): React.JSX.Element {
                       <Truck className="w-4 h-4 text-gray-400" />
                       <span className="text-sm text-gray-600">
                         {order.orderStatus === 'confirmed' && 'Order confirmed, preparing for shipment'}
-                        {order.orderStatus === 'shipped' && 'Your order is on its way'}
+                        {order.orderStatus === 'shipped' && (order.deliveryAttemptedAt
+                          ? 'Delivery attempt missed. Contact us to arrange another delivery.'
+                          : 'Your order is on its way')}
                         {order.orderStatus === 'delivered' && 'Order delivered successfully'}
                         {order.orderStatus === 'cancelled' && `Cancelled: ${order.cancellationReason || 'Order cancelled'}`}
                       </span>

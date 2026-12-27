@@ -53,6 +53,7 @@ export interface RefundRequest {
   state: 'requested' | 'submitting' | 'pending' | 'processed' | 'failed' | 'rejected';
   requestedBy: string;
   requestedAt: Date;
+  explanation?: string;
   reviewedBy?: string;
   reviewedAt?: Date;
   providerId?: string;
@@ -61,7 +62,7 @@ export interface RefundRequest {
 
 const refundSchema = new Schema<RefundRequest>({
   id: String, amount: Number, reason: String, state: String,
-  requestedBy: String, requestedAt: Date, reviewedBy: String, reviewedAt: Date,
+  explanation: String, requestedBy: String, requestedAt: Date, reviewedBy: String, reviewedAt: Date,
   providerId: String, finishedAt: Date,
 }, { _id: false });
 
@@ -90,6 +91,7 @@ export interface IOrder {
   notes?: string; // Any special instructions from customer
   adminNotes?: string; // Internal notes for admin
   estimatedDelivery?: Date;
+  deliveryAttemptedAt?: Date;
   deliveredAt?: Date;
   cancelledAt?: Date;
   cancellationReason?: string;
@@ -185,6 +187,7 @@ const OrderSchema = new Schema<IOrder>({
   notes: { type: String },
   adminNotes: { type: String },
   estimatedDelivery: { type: Date },
+  deliveryAttemptedAt: Date,
   deliveredAt: { type: Date },
   cancelledAt: { type: Date },
   cancellationReason: { type: String }

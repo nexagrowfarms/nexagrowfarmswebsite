@@ -1,8 +1,9 @@
+import { notifySecurity } from '@/lib/notifications';
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { isSessionStaff } from '@/lib/adminAuth';
-import { canChange, canDecide, canSubmit, isRole, isStaff, manages, operations, roles, type Role } from '@/lib/roles';
+import { labels, canChange, canDecide, canSubmit, isRole, isStaff, manages, operations, roles, type Role } from '@/lib/roles';
 import { enrolledKey, verifyStaffCode } from '@/lib/staffMfa';
 import { instagramEmbed } from '@/lib/editorial';
 import User from '@/lib/User';
@@ -45,7 +46,7 @@ async function assign(actor: {id: string; role: Role}, data: Record<string,unkno
   if (!isRole(next) || !isRole(current) || !canChange(actor.role, current, next) ||
       typeof email !== 'string' || !email.trim()) return fail();
   const target = await User.findOne({ email: email.trim().toLowerCase(), role: current })
-    .select('emailVerified role accessVersion').lean<Record<string,unknown> | null>();
+    .select('email emailVerified role accessVersion').lean<Record<string,unknown> | null>();
   if (!target || String(target._id) === actor.id) return fail('Check the account and current role.', 400);
   if (next !== 'user' && !target.emailVerified) {
     return fail('The account needs a verified email first.', 400);
@@ -67,7 +68,12 @@ async function assign(actor: {id: string; role: Role}, data: Record<string,unkno
     $inc: { accessVersion: 1 },
     $push: { accessHistory: { by: actor.id, previous: current, next, at: new Date() } },
   });
-  return result.modifiedCount ? NextResponse.json({ ok: true }) : conflict();
+  if (!result.modifiedCount) return conflict();
+  const change = 'Your role changed from ' + labels[current] + ' to ' + labels[next] + '.';
+  notifySecurity(String(target.email || email.trim().toLowerCase()), change + (next === 'user'
+    ? ' Staff access has been removed.'
+    : ' Sign in again and open the Staff dashboard to continue.'), true);
+  return NextResponse.json({ ok: true });
 }
 
 export async function POST(request: Request) {

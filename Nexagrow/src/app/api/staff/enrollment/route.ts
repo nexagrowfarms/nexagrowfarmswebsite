@@ -1,3 +1,4 @@
+import { notifySecurity } from '@/lib/notifications';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
@@ -55,5 +56,7 @@ export async function POST(request: Request) {
     $set: { mfaSecret: user.mfaPending, lastStep: step },
     $unset: { mfaSetupAllowed: 1, mfaPending: 1, mfaExpires: 1 }, $inc: { accessVersion: 1 },
   });
-  return result.modifiedCount ? reply({ ok: true }) : reply({ error: 'Enrollment changed.' }, 409);
+  if (!result.modifiedCount) return reply({ error: 'Enrollment changed.' }, 409);
+  notifySecurity(actor.email, 'An authenticator was set up for your staff account.', true);
+  return reply({ ok: true });
 }
