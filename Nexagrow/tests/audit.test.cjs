@@ -1155,3 +1155,58 @@ test('refund, delivery and security emails route separately and keep team detail
     if (item.to[0] === buyer) assert.doesNotMatch(item.text, /admin\/|fixture|staff@example/);
   }
 });
+
+test('product gallery uploads require staff access and edits preserve the chosen cover and order', async t => {
+  const priorAuth = mocks['@/lib/adminAuth'];
+  const priorCloud = mocks['@/lib/cloudinary'];
+  t.after(() => {
+    if (priorAuth) mocks['@/lib/adminAuth'] = priorAuth;
+    else delete mocks['@/lib/adminAuth'];
+    if (priorCloud) mocks['@/lib/cloudinary'] = priorCloud;
+    else delete mocks['@/lib/cloudinary'];
+  });
+  let authorized = false;
+  mocks['@/lib/adminAuth'] = { requireAdmin: async () => authorized
+    ? { ok: true }
+    : { ok: false, response: new Response(null, { status: 403 }) } };
+  const first = 'https://res.cloudinary.com/demo/image/upload/products/front.webp';
+  const second = 'https://res.cloudinary.com/demo/image/upload/products/back.webp';
+  const uploading = t.mock.fn(async () => ({ secure_url: first }));
+  mocks['@/lib/cloudinary'] = { uploader: { upload: uploading } };
+  const upload = load('@/app/api/product/photos/route').POST;
+  const data = new FormData();
+  data.set('photo', new File(['fixture bytes'], 'front.webp', { type: 'image/webp' }));
+  assert.equal((await upload({})).status, 403);
+  assert.equal(uploading.mock.callCount(), 0);
+  authorized = true;
+  assert.deepEqual(await (await upload({ headers: new Headers(), formData: async () => data })).json(), { url: first });
+
+  let saved;
+  t.mock.method(Product, 'findOne', async () => null);
+  t.mock.method(Product, 'create', async fields => {
+    saved = new Product(fields).toObject();
+    return saved;
+  });
+  t.mock.method(Product, 'findByIdAndUpdate', async (_id, fields) => {
+    saved = { ...saved, ...fields };
+    return saved;
+  });
+  const create = load('@/app/api/product/route').POST;
+  const update = load('@/app/api/product/[id]/route').PUT;
+  const params = { params: Promise.resolve({ id: productId }) };
+  assert.equal((await create(request({
+    name: 'Moringa Powder', description: 'Milled leaves', pricing, galleryImages: [first, second],
+  }))).status, 201);
+  assert.equal(saved.image, first);
+  assert.deepEqual(saved.galleryImages, [first, second]);
+  assert.equal((await update(request({ galleryImages: [second, first] }), params)).status, 200);
+  assert.equal(saved.image, second);
+  const { productPhotos } = load('@/lib/productGallery');
+  assert.deepEqual(productPhotos(saved).map(photo => photo.src), [second, first]);
+  assert.equal((await update(request({ galleryImages: [] }), params)).status, 400);
+  assert.equal((await update(request({ galleryImages: ['https://invalid.example/image.png'] }), params)).status, 400);
+  assert.equal((await update(request({ description: 'New description' }), params)).status, 200);
+  assert.deepEqual(saved.galleryImages, [second, first]);
+  assert.deepEqual(productPhotos({ ...saved, galleryImages: undefined, details: { labelImage: first } })
+    .slice(0, 2).map(photo => photo.src), [second, first]);
+});

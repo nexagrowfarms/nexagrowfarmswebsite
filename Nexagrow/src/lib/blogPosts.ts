@@ -1,8 +1,10 @@
 import { BRAND } from '@/lib/brand';
+import { bowl, farm, grower, type Photo } from '@/lib/farmPhotos';
 
 export type BlogBlock =
   | { type: 'paragraph'; text: string }
   | { type: 'heading'; text: string }
+  | { type: 'photo'; photo: Photo }
   | { type: 'list'; items: string[] }
   | { type: 'callout'; text: string };
 
@@ -26,8 +28,9 @@ export const blogPosts: BlogPost[] = [
     date: 'Jan 15, 2026',
     readTime: '8 min',
     category: 'Our Story',
-    image: '/farm22.webp',
+    image: grower.src,
     blocks: [
+      { type: 'photo', photo: grower },
       {
         type: 'paragraph',
         text: 'In most agricultural supply chains, the people who work the soil have the least say in what their crop becomes, how it is sold, and what it earns. A farmer manages the harvest and delivers the crop, but ownership passes to others from that exact point.',
@@ -57,7 +60,7 @@ export const blogPosts: BlogPost[] = [
         type: 'list',
         items: [
           '5 Farmer-Directors: Five founding farmers who live here, work the land, and own the enterprise.',
-          'Kanewra, Uttar Pradesh: A single village in Prayagraj district. This is where the company is registered, the crop grows, and all decisions are made.',
+          'Prayagraj, UP: Our farm is in the village of Kanewra. This is where the company is registered, the crop grows, and all decisions are made.',
           'Hands-on Management: The founders personally handle everything from soil preparation and irrigation to milling and packaging. There is no head office elsewhere drawing conclusions about what happens on our soil.',
         ],
       },
@@ -66,6 +69,7 @@ export const blogPosts: BlogPost[] = [
         text: 'Soil preparation, harvest scheduling, shade-drying, cold-pressing, and packaging are not separate corporate departments. We are the same group of people working across every stage in the very same village.',
       },
       { type: 'heading', text: 'How We Work the Land' },
+      { type: 'photo', photo: farm },
       {
         type: 'paragraph',
         text: `Every ${BRAND.name} product originates from ${BRAND.khasra}, a single agricultural plot here in Kanewra. We cultivate moringa exclusively. Rather than managing a rotating crop calendar designed to scale up quickly, we focus on a single plant on a piece of land we know in detail.`,
@@ -83,6 +87,7 @@ export const blogPosts: BlogPost[] = [
         text: 'Because the same hands grow, process, and pack the product, the crop never passes between unrelated parties. What we describe on the label is exactly what is inside, because we are the ones who put it there.',
       },
       { type: 'heading', text: 'What This Means For You' },
+      { type: 'photo', photo: bowl },
       {
         type: 'paragraph',
         text: `When you buy from ${BRAND.name}, you are dealing with a business where the farmer and the owner are the same person. This is a practical reality written directly into how our company was incorporated. For you, this means your purchase reaches the people who worked the soil directly, instead of being filtered through multiple corporate layers of a supply chain. The margin stays with the growers.`,
@@ -117,7 +122,7 @@ export const blogPosts: BlogPost[] = [
         type: 'list',
         items: [
           `Email: ${BRAND.email}`,
-          'Location: Kanewra, Prayagraj District, Uttar Pradesh',
+          'Location: Prayagraj, UP',
           `Corporate Identity: CIN: ${BRAND.cin}`,
         ],
       },

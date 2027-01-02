@@ -4,11 +4,11 @@ import InteractiveMap from '@/components/organisms/InteractiveMap';
 import { BRAND } from '@/lib/brand';
 import { pageMeta } from '@/lib/seo';
 
-export const metadata = pageMeta('Contact Our Farm', 'Call or message the Nexa Grow team in Kanewra about orders, products, bulk enquiries and batch information.', '/contact');
+export const metadata = pageMeta('Contact Our Farm', 'Call or message the Nexa Grow team in Prayagraj, UP, about orders, products, bulk enquiries and batch information.', '/contact');
 
 export default function ContactPage() {
   return <><Navbar/><main className="ng"><section className="ng-wrap ng-section">
-    <div className="ng-kicker">Kanewra · Prayagraj</div><h1 className="ng-title">Contact the farm</h1>
+    <div className="ng-kicker">Prayagraj, UP</div><h1 className="ng-title">Contact the farm</h1>
     <div className="grid lg:grid-cols-2 gap-12">
       <div className="space-y-6">
         <p>For help with a product, your delivery or a batch report, reach our team directly.</p>

@@ -1,3 +1,5 @@
+import { BRAND } from '@/lib/brand';
+import { instagramEmbed } from '@/lib/editorial';
 import { published } from '@/lib/published';
 import { pageMeta } from '@/lib/seo';
 export const metadata = pageMeta('Moringa Journal', 'Read about the farm, the research on moringa and growing it in Uttar Pradesh.', '/blog');
@@ -12,6 +14,12 @@ export const dynamic = 'force-dynamic';
 
 export default async function BlogPage() {
   const stories = await published('story');
+  const socialPosts = new Map<string, string>();
+  for (const story of stories) {
+    const url = instagramEmbed(story.instagram ?? '');
+    if (url && !socialPosts.has(url)) socialPosts.set(url, story.title);
+    if (socialPosts.size === 3) break;
+  }
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, var(--leaf-50), var(--leaf-100), var(--cream))' }}>
       <Navbar />
@@ -73,6 +81,27 @@ export default async function BlogPage() {
             </article>
           ))}
         </div>
+
+        <section className="mt-12 rounded-2xl bg-white p-6 shadow-lg sm:p-8" aria-labelledby="journal-instagram">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="journal-instagram" className="text-2xl font-bold">From Instagram</h2>
+            <a href={BRAND.instagram} target="_blank" rel="noopener noreferrer" className="font-semibold text-green-800">
+              Follow @nexagrowfarms ↗
+            </a>
+          </div>
+          {socialPosts.size > 0 && (
+            <ul className="mt-5 grid gap-3 sm:grid-cols-3">
+              {Array.from(socialPosts, ([url, title]) => (
+                <li key={url}>
+                  <a href={url} target="_blank" rel="noopener noreferrer"
+                    className="block h-full rounded-xl border border-green-200 p-4 font-semibold text-green-900 shadow-sm hover:bg-green-50 [overflow-wrap:anywhere]">
+                    {title} ↗
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section className="mt-12 rounded-2xl p-8 text-center text-white" style={{ background: 'linear-gradient(to right, var(--leaf-600), var(--leaf-500))' }}>
           <Leaf className="w-10 h-10 mx-auto mb-3 opacity-90" />

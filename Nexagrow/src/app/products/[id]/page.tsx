@@ -52,7 +52,7 @@ export default async function ProductPage(props: Props) {
             <p>Refer to your pack for ingredients, directions, precautions and batch dates. For a label or available test records, <Link href="/contact" className="underline">contact the farm</Link> with the product name and pack size. Include the batch number if you have one.</p>
             {info.report && <a className="ng-link" href={info.report} rel="noopener noreferrer" target="_blank">View test report ↗</a>}
           </details>
-          <details><summary>Where is it grown?</summary><p>Our moringa grows in Kanewra, Prayagraj, Uttar Pradesh. <Link className="underline" href="/AboutUs">Visit our farm story.</Link></p></details>
+          <details><summary>Where is it grown?</summary><p>Our moringa grows in Prayagraj, UP. <Link className="underline" href="/AboutUs">Visit our farm story.</Link></p></details>
         </div>
         {!item.isUnavailable && <Reviews productId={item._id}/>}
       </div>

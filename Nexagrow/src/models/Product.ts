@@ -38,6 +38,7 @@ export interface IProduct {
   name: string;
   description: string;
   image: string;
+  galleryImages?: string[];
   type: ProductType;
   gstPercentage?: number; // Applicable GST % (e.g. 0, 5, 12, 18)
   pricing: IPricing[]; // Array of quantity-price combinations
@@ -59,6 +60,7 @@ const ProductSchema = new Schema<IProduct>({
   name: { type: String, required: true },
   description: { type: String, required: true },
   image: { type: String, required: true },
+  galleryImages: { type: [String], default: undefined },
   type: {
     type: String,
     enum: Object.values(ProductType),

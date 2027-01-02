@@ -72,7 +72,7 @@ const AboutUs = () => {
               },
               {
                 icon: <MapPin className="w-7 h-7" />,
-                title: 'Kanewra, Uttar Pradesh',
+                title: 'Prayagraj, UP',
                 description: 'A single village in Prayagraj district. This is where the company is registered, the crop grows, and all decisions are made.',
               },
               {
@@ -254,7 +254,7 @@ const AboutUs = () => {
                     <h4 className="font-semibold" style={{ color: 'var(--leaf-200)' }}>Location</h4>
                   </div>
                   <p className="text-lg" style={{ color: 'var(--leaf-100)' }}>
-                    Kanewra, Prayagraj District, Uttar Pradesh
+                    Prayagraj, UP
                   </p>
                   <p className="text-sm opacity-90" style={{ color: 'var(--leaf-100)' }}>
                     Khasra no. 355, Village Kanewra, Manda, Meja, Prayagraj 212104

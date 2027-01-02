@@ -1,4 +1,5 @@
 import { parseDetails, type ProductDetails } from '@/lib/productDetails';
+import { parseGalleryImages } from '@/lib/productGallery';
 import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
@@ -23,6 +24,7 @@ interface ProductUpdateData {
   gstPercentage?: number;
   pricing?: Pricing[];
   image?: string;
+  galleryImages?: string[];
 }
 
 interface ProductRequestBody {
@@ -33,6 +35,7 @@ interface ProductRequestBody {
   gstPercentage?: number;
   pricing?: Pricing[];
   image?: string;
+  galleryImages?: string[];
   imageBase64?: string;
 }
 
@@ -111,6 +114,8 @@ export async function PUT(
     }
     const body: ProductRequestBody = await req.json();
     const { name, description, type, image, imageBase64, pricing, gstPercentage } = body;
+    const galleryImages = body.galleryImages === undefined ? undefined : parseGalleryImages(body.galleryImages);
+    if (galleryImages === null) return NextResponse.json({ message: 'Provide 1–12 distinct gallery photos.' }, { status: 400 });
     const details = body.details === undefined ? undefined : parseDetails(body.details);
     if (details === null) return NextResponse.json({ message: 'Check label fields and secure image/report links.' }, { status: 400 });
     if (gstPercentage !== undefined && !validGst(gstPercentage)) {
@@ -160,7 +165,10 @@ export async function PUT(
     }
 
     // Handle image upload
-    if (imageBase64 && imageBase64.startsWith("data:image")) {
+    if (galleryImages) {
+      update.galleryImages = galleryImages;
+      update.image = galleryImages[0];
+    } else if (imageBase64 && imageBase64.startsWith("data:image")) {
       try {
         const uploadRes = await cloudinary.uploader.upload(imageBase64, {
           folder: "products",

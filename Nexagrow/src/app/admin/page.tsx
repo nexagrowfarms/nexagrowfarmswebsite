@@ -1,5 +1,6 @@
 "use client";
 
+import { productPhotos } from '@/lib/productGallery';
 import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -29,8 +30,7 @@ interface ProductPayload {
   type: string;
   pricing: ProductPricing[];
   gstPercentage?: number;
-  imageBase64?: string;
-  image?: string;
+  galleryImages?: string[];
 }
 
 interface Product {
@@ -39,7 +39,7 @@ interface Product {
   description: string;
   details?: import('@/lib/productDetails').ProductDetails;
   image?: string;
-  imageBase64?: string;
+  galleryImages?: string[];
   type?: string;
   gstPercentage?: number;
   pricing: ProductPricing[];
@@ -143,6 +143,7 @@ export default function AdminPanel() {
     setProduct({
       ...p,
       pricing: rows,
+      galleryImages: [...new Set(productPhotos({ ...p, pricing: rows }).map(photo => photo.src).filter(Boolean))],
     });
     setProductModalOpen(true);
   };
@@ -183,16 +184,11 @@ export default function AdminPanel() {
         description: product.description,
         details: product.details,
         type: product.type || "latest",
+        galleryImages: product.galleryImages,
         pricing: validPricing
       };
 
       payload.gstPercentage = product.gstPercentage ?? 18;
-
-      if (product.imageBase64?.startsWith("data:image")) {
-        payload.imageBase64 = product.imageBase64;
-      } else if (product.image) {
-        payload.image = product.image;
-      }
 
       const res = await fetch(url, {
         method,

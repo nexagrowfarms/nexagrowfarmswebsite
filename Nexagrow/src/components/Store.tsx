@@ -13,6 +13,7 @@ import { useWishlist } from '@/app/context/WishlistContext';
 import { formatPricingDisplayLabel as packLabel } from '@/lib/pricingDisplay';
 import { displayName, overview, packKey, type ShopItem } from '@/lib/productDetails';
 import { FREE_SHIPPING, DELIVERY_FEE, priceLine } from '@/lib/checkoutTotals';
+import { productPhotos } from '@/lib/productGallery';
 import { track } from '@/lib/analytics';
 
 export function ProductGrid({ items, savedOnly = false }: { items: ShopItem[]; savedOnly?: boolean }) {
@@ -37,7 +38,8 @@ export function Purchase({ item, detail = false }: { item: ShopItem; detail?: bo
   const name = displayName(item.name);
   const href = '/products/' + item._id;
   const pack = item.pricing[choice] || item.pricing[0];
-  const images = [item.image, item.details?.labelImage].filter((url): url is string => Boolean(url));
+  const images = detail ? productPhotos(item) : [{ src: item.image, alt: name }];
+  const selected = images[photo] ?? images[0];
   const saved = isInWishlist(item._id);
 
   useEffect(() => {
@@ -69,16 +71,21 @@ export function Purchase({ item, detail = false }: { item: ShopItem; detail?: bo
     finally { setBusy(false); }
   };
 
-  const productImage = <Image src={images[photo] || '/nexa-grow-logo.png'} alt={name + (photo ? ' back label' : '')}
+  const productImage = <Image src={selected.src || '/nexa-grow-logo.png'} alt={selected.alt}
     width={640} height={760} priority={detail} sizes="(max-width: 760px) 82vw, 38vw" />;
   return <article className={detail ? 'ng-detail' : 'ng-card'}>
     <div className="ng-visual">
-      {detail ? <a href={images[photo]} target="_blank" rel="noopener noreferrer" aria-label="Open full-size product image">{productImage}</a> :
+      {detail ? <a href={selected.src} target="_blank" rel="noopener noreferrer" aria-label="Open full-size product image">{productImage}</a> :
         <ProductLink href={href}>{productImage}</ProductLink>}
       {!item.isUnavailable && <button className="ng-save" aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'} aria-pressed={saved}
         onClick={() => toggleWishlist(item._id)}><Heart size={20} fill={saved ? 'currentColor' : 'none'}/></button>}
-      {detail && images.length > 1 && <div className="ng-photos">{images.map((src,i) =>
-        <button key={src} aria-pressed={photo === i} onClick={() => setPhoto(i)}>{i ? 'Label' : 'Front'}</button>)}</div>}
+      {detail && images.length > 1 && <div className="ng-photos" role="group" aria-label="Product photos">
+        {images.map(({ src, alt }, i) => (
+          <button key={src} type="button" aria-label={alt} aria-pressed={selected === images[i]} onClick={() => setPhoto(i)}>
+            <Image src={src || '/nexa-grow-logo.png'} alt="" width={52} height={52}/>
+          </button>
+        ))}
+      </div>}
     </div>
     <div className="ng-buy">
       {detail ? <><div className="ng-kicker">Nexa Grow Farms</div><h1>{name}</h1><p>{overview(item)}</p></> :

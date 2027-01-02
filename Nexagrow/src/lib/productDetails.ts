@@ -41,6 +41,7 @@ export interface ShopItem {
   _id: string;
   name: string;
   image: string;
+  galleryImages?: string[];
   pricing: IPricing[];
   gstPercentage?: number;
   details?: ProductDetails;

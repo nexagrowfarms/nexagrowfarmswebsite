@@ -1,4 +1,5 @@
 import { parseDetails } from '@/lib/productDetails';
+import { parseGalleryImages } from '@/lib/productGallery';
 import { validGst, validPrice } from '@/lib/checkoutTotals';
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
@@ -39,6 +40,8 @@ export async function POST(req: NextRequest) {
   
     const body = await req.json();
     const { name, description, type = "latest", imageBase64, pricing, gstPercentage } = body;
+    const galleryImages = body.galleryImages === undefined ? undefined : parseGalleryImages(body.galleryImages);
+    if (galleryImages === null) return NextResponse.json({ message: 'Provide 1–12 distinct gallery photos.' }, { status: 400 });
     const details = body.details === undefined ? undefined : parseDetails(body.details);
     if (details === null) return NextResponse.json({ message: 'Check label fields and secure image/report links.' }, { status: 400 });
     if (gstPercentage !== undefined && !validGst(gstPercentage)) {
@@ -68,8 +71,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    let imageUrl = "";
-    if (imageBase64?.startsWith("data:image")) {
+    let imageUrl = galleryImages?.[0] || "";
+    if (!imageUrl && imageBase64?.startsWith("data:image")) {
       try {
         const uploaded = await cloudinary.uploader.upload(imageBase64, {
           folder: "products",
@@ -92,6 +95,7 @@ export async function POST(req: NextRequest) {
       description,
       type,
       image: imageUrl,
+      ...(galleryImages && { galleryImages }),
       pricing: pricing.map((p: Pricing) => {
         const row: Record<string, unknown> = {
           quantity: Number(p.quantity),
